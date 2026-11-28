@@ -9,6 +9,9 @@ on:
         required: true
         default: false
 
+permissions:
+  contents: read
+
 jobs:
   sync-frontend:
     if: inputs.confirm_sync == true && github.ref == 'refs/heads/main'
