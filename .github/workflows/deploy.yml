@@ -39,6 +39,7 @@ jobs:
       - run: npm run qa:local
       - run: npm run test:deployment
       - run: npm run test:dependencies
+      - run: npm run test:password-migration
       - run: npm audit --prefix deploy/runtime --omit=dev --audit-level=low
       - run: npm audit --audit-level=critical
   build:
@@ -83,12 +84,54 @@ jobs:
         with:
           name: aetherion-artifacts
           path: aetherion-deploy.tar.gz
+  codeql-gate:
+    name: CodeQL gate
+    needs: build
+    # Release candidates only: pushes to main and manual dispatches from main.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: read
+      security-events: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Require successful CodeQL analysis of this exact commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
+        run: node scripts/codeql-release-gate.mjs
+      - name: Report automatic production deployment state
+        if: github.event_name == 'push'
+        env:
+          AUTODEPLOY: ${{ vars.AETHER_PRODUCTION_AUTODEPLOY }}
+        run: |
+          if [ "$AUTODEPLOY" = "true" ]; then
+            echo "Automatic production deployment is armed for ${GITHUB_SHA}." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::Automatic production deployment is not armed (repository variable AETHER_PRODUCTION_AUTODEPLOY is not 'true'); tested artifact was built but not deployed."
+            echo "Automatic production deployment is not armed (AETHER_PRODUCTION_AUTODEPLOY != true)." >> "$GITHUB_STEP_SUMMARY"
+          fi
   deploy:
     name: Deploy
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_deploy == true && github.ref == 'refs/heads/main'
+    needs: [build, codeql-gate]
+    # Automatic: every push to main that passed Test, Build (incl. browser and artifact
+    # verification), the dependency audits and the CodeQL gate deploys to production once
+    # the operator arms it with AETHER_PRODUCTION_AUTODEPLOY=true (after provisioning the
+    # production host credentials). Manual: workflow_dispatch from main with confirm_deploy.
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        (github.event_name == 'push' && vars.AETHER_PRODUCTION_AUTODEPLOY == 'true') ||
+        (github.event_name == 'workflow_dispatch' && inputs.confirm_deploy == true))
     runs-on: ubuntu-24.04
-    environment: ${{ inputs.environment }}
+    timeout-minutes: 30
+    environment: ${{ github.event_name == 'push' && 'production' || inputs.environment }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -98,7 +141,7 @@ jobs:
           node-version: 22
       - run: npm install --global npm@11.9.0 --ignore-scripts
       - name: Block production on unresolved high severity findings
-        if: inputs.environment == 'production'
+        if: github.event_name == 'push' || inputs.environment == 'production'
         run: npm audit --audit-level=high
       - uses: actions/download-artifact@v4
         with:
@@ -114,3 +157,16 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_HTTPS_ORIGIN: ${{ vars.DEPLOY_HTTPS_ORIGIN }}
         run: bash scripts/deploy-wallet-frontend.sh
+      - name: Post-deploy smoke check against the live origin
+        env:
+          DEPLOY_HTTPS_ORIGIN: ${{ vars.DEPLOY_HTTPS_ORIGIN }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          node scripts/verify-wallet-http.mjs "$DEPLOY_HTTPS_ORIGIN"
+          {
+            echo "### Production release verified"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Origin: ${DEPLOY_HTTPS_ORIGIN}"
+            echo "- Checks: /release.json sha match, /health frontend-only contract, /wallet and /dapp assets"
+          } >> "$GITHUB_STEP_SUMMARY"
