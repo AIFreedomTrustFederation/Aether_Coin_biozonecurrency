@@ -138,7 +138,7 @@ export async function registerDappBuilderRoutes(app: Express) {
 
       return res.status(200).json(messages);
     } catch (error) {
-      console.error(`Error in /api/dapp-builder/chat/${req.params.chatId}/messages:`, error);
+      console.error('Error in /api/dapp-builder/chat/%s/messages:', req.params.chatId, error);
       return res.status(500).json({ error: "Internal Server Error" });
     }
   });
@@ -298,7 +298,7 @@ export async function registerDappBuilderRoutes(app: Express) {
 
       return res.status(200).json(template[0]);
     } catch (error) {
-      console.error(`Error in /api/dapp-builder/templates/${req.params.id}:`, error);
+      console.error('Error in /api/dapp-builder/templates/%s:', req.params.id, error);
       return res.status(500).json({ error: "Internal Server Error" });
     }
   });
@@ -387,7 +387,7 @@ export async function registerDappBuilderRoutes(app: Express) {
         code: codeFiles
       });
     } catch (error) {
-      console.error(`Error in /api/dapp-builder/projects/${req.params.id}:`, error);
+      console.error('Error in /api/dapp-builder/projects/%s:', req.params.id, error);
       return res.status(500).json({ error: "Internal Server Error" });
     }
   });
@@ -654,7 +654,7 @@ export async function registerDappBuilderRoutes(app: Express) {
 
       return res.status(200).json({ success: true, status });
     } catch (error) {
-      console.error(`Error in PATCH /api/dapp-builder/projects/${req.params.id}/status:`, error);
+      console.error('Error in PATCH /api/dapp-builder/projects/%s/status:', req.params.id, error);
       return res.status(500).json({ error: "Internal Server Error" });
     }
   });
@@ -699,7 +699,7 @@ export async function registerDappBuilderRoutes(app: Express) {
 
       return res.status(200).json({ success: true });
     } catch (error) {
-      console.error(`Error in DELETE /api/dapp-builder/projects/${req.params.id}:`, error);
+      console.error('Error in DELETE /api/dapp-builder/projects/%s:', req.params.id, error);
       return res.status(500).json({ error: "Internal Server Error" });
     }
   });

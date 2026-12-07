@@ -191,7 +191,7 @@ const updateContributorStats = async (
       );
     }
   } catch (error) {
-    console.error(`Error updating contributor stats for user ${userId}:`, error);
+    console.error('Error updating contributor stats for user %s:', userId, error);
     // Don't throw error to prevent breaking the main flow
   }
 };

@@ -154,7 +154,7 @@ async function getUserSecurityEvents(userId: number): Promise<any[]> {
     // Filter for this user
     return allEvents.filter(event => event.userId === userId);
   } catch (error) {
-    console.error(`Error getting security events for user ${userId}:`, error);
+    console.error('Error getting security events for user %s:', userId, error);
     return [];
   }
 }
@@ -317,7 +317,7 @@ export async function executeSecurityAction(
         };
     }
   } catch (error) {
-    console.error(`Error executing security action ${action.actionType}:`, error);
+    console.error('Error executing security action %s:', action.actionType, error);
     return {
       success: false,
       message: error instanceof Error ? error.message : String(error)

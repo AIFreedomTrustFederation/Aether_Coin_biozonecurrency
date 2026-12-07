@@ -97,7 +97,15 @@ class LLMService {
     userId?: number, 
     options?: Partial<LLMConfig>
   ): Promise<LLMResponse> {
-    const requestConfig = { ...this.config, ...options };
+    // Callers may tune generation parameters only; the endpoint and credentials
+    // always come from server configuration (prevents request forgery / key leakage).
+    const requestConfig: LLMConfig = {
+      ...this.config,
+      ...(options?.maxTokens !== undefined ? { maxTokens: options.maxTokens } : {}),
+      ...(options?.temperature !== undefined ? { temperature: options.temperature } : {}),
+      ...(options?.topP !== undefined ? { topP: options.topP } : {}),
+      ...(options?.modelName !== undefined ? { modelName: options.modelName } : {}),
+    };
     const startTime = Date.now();
     
     try {

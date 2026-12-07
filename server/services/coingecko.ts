@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { COINGECKO_ID_RE, requireMatch } from '../../shared/security/outbound';
 
 const BASE_URL = 'https://api.coingecko.com/api/v3';
 
@@ -46,7 +47,7 @@ export const CoinGeckoService = {
   ): Promise<any> {
     try {
       const response = await axios.get(
-        `${BASE_URL}/coins/${id}/market_chart`,
+        `${BASE_URL}/coins/${encodeURIComponent(requireMatch(id, COINGECKO_ID_RE, 'coin id'))}/market_chart`,
         {
           params: {
             vs_currency: 'usd',
@@ -97,7 +98,7 @@ export const CoinGeckoService = {
    */
   async getCoinData(id: string): Promise<any> {
     try {
-      const response = await axios.get(`${BASE_URL}/coins/${id}`, {
+      const response = await axios.get(`${BASE_URL}/coins/${encodeURIComponent(requireMatch(id, COINGECKO_ID_RE, 'coin id'))}`, {
         params: {
           localization: false,
           tickers: false,

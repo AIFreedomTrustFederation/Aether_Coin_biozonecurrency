@@ -63,7 +63,7 @@ export const EtherscanService = {
         throw new Error(response.data.message || 'Failed to fetch balance');
       }
     } catch (error) {
-      console.error(`Error fetching balance for address ${address}:`, error);
+      console.error('Error fetching balance for address %s:', address, error);
       throw error;
     }
   },
@@ -107,7 +107,7 @@ export const EtherscanService = {
         throw new Error(response.data.message || 'Failed to fetch transactions');
       }
     } catch (error) {
-      console.error(`Error fetching transactions for address ${address}:`, error);
+      console.error('Error fetching transactions for address %s:', address, error);
       throw error;
     }
   },
