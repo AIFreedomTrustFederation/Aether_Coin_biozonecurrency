@@ -1,7 +1,6 @@
 import { OpenAI } from 'openai';
 import { retrieveApiKey } from './quantum-vault';
 import { storage } from '../storage';
-import { createHash } from 'crypto';
 
 // This service acts as a frontend to distributed OpenAI integration
 // It selects the appropriate API key, handles usage logging, and manages contribution metrics
@@ -27,30 +26,21 @@ type MysterionResponse = {
   points?: number;
 };
 
-// Cache OpenAI clients to avoid creating a new client for each request
-const openaiClients: Record<string, OpenAI> = {};
-
-/**
- * Create a unique identifier for an OpenAI instance based on API key
- * We don't store the API key directly, but use a hash to identify unique clients
- */
-const getClientKey = (apiKey: string): string => {
-  return createHash('sha256').update(apiKey).digest('hex').substring(0, 16);
-};
+// Cache OpenAI clients to avoid creating a new client for each request.
+// Keyed in memory by the API key itself: the cached client already holds the key, so a
+// digest would add no protection, and no key-derived value is logged or persisted.
+const openaiClients = new Map<string, OpenAI>();
 
 /**
  * Get or create an OpenAI client for the given API key
  */
 const getOpenAIClient = (apiKey: string): OpenAI => {
-  const clientKey = getClientKey(apiKey);
-  
-  if (!openaiClients[clientKey]) {
-    openaiClients[clientKey] = new OpenAI({
-      apiKey,
-    });
+  let client = openaiClients.get(apiKey);
+  if (!client) {
+    client = new OpenAI({ apiKey });
+    openaiClients.set(apiKey, client);
   }
-  
-  return openaiClients[clientKey];
+  return client;
 };
 
 /**

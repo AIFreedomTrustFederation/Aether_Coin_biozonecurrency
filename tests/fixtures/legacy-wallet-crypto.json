@@ -1,0 +1,8 @@
+{
+  "_comment": "Generated with the pre-migration torusHash.encryptMessage and hashPasswordQuantum at main 7c21ff29. Throwaway test wallet; holds nothing.",
+  "passphrase": "legacy-fixture passphrase (test only)",
+  "address": "0xa4a8228f29d09a35d05a347b60B1a87265f6D858",
+  "legacyEncryptedPrivateKey": "PHCsFkWC0JNj84FcNIAjd0d8h6rObj8jPisMP8M0IidyLdz8Y2pqdk77Zj0chw1vW2c5RrM4cXXz1vh1NHQtlsaj67hFi0dxrRPjEKZThzg=",
+  "legacyEncryptedWalletStorage": "dYBFqkg+Qv2EEFseAWQDoRwsTttfom5OVckcnfbJEhvvTO5sqFfYQ28/yal01TyIFcv18qCaxv81LQHzUCan6EKZ2RbF3HV+lNJf7BYa767q1o3ryyXxjamtXmKifwgamHDaISqmRJqnkJCdWngcT6qJ+8ugohjA7tdt2zuBktoZmRdkw+sKLX8aaQ/+8EAY+6OVfA9hedrpbmBB0MBvHGp5VhnU7QEQlV2+Zb/FTuVmk1XRdy9KtjiXUjrQ/J05Y7WYo8oTl5r/O1XJNjPr4Zq9iDqDV3pF7Vyr7rboQ6h50h2Vvk7BIo6Fo4GA1QlLUhDr1EsAXeA6xOkURRc8VHa95WxUd9vnIs1yxKfVZ6zXRhhbt+HRM4MB3UGK9SF6oAXL1tcdzofrkHYMInRvSbMCSJVd1Hc5LqiJjgdmZeIMN8+AjaKkr0ND0GgDnUCDXEnddPij69XhskFFYCPuTTtKUTgbzJS+ponVVdOtDGI=",
+  "legacyPasswordHash": "f83dfc3c6f9e2ed7cf61f30d7320381cc8480f6d5b328721a35c9d2ed9ea16c7:e8b4d99d2f17fe6a0ddcf4fac5abdddb5822ed8c9491852caec71b0c391ea821b98f6791e97f52cbdadc4e38b81a7251cba93b66b5f3772a6247ca239ebb0037"
+}

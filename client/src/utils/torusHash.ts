@@ -8,6 +8,7 @@
  */
 
 import CryptoJS from 'crypto-js';
+import { sealWithPassphrase, openWithPassphrase, isV2Envelope, envelopeNeedsUpgrade } from '../core/security/wallet-kdf';
 
 // Constants representing harmonic octaves in the torus field
 const OCTAVES = [3, 9, 27, 81, 88, 99, 108, 144, 216, 432, 864, 1024];
@@ -53,56 +54,66 @@ export function generateHarmonicKey(passphrase: string): string {
 }
 
 /**
- * Encrypts a message using the TorusHash system
+ * Encrypts a message under a passphrase.
+ *
+ * AIFT-SECURITY-01: new ciphertexts use the versioned scrypt envelope
+ * (`aether:v2:scrypt:...`, see core/security/wallet-kdf). The harmonic-key format is
+ * still readable through decryptMessage for backward compatibility, but is never written.
  * @param message - The message to encrypt
  * @param passphrase - The passphrase for encryption
  * @returns Encrypted message
  */
 export function encryptMessage(message: string, passphrase: string): string {
-  // Generate harmonic key from passphrase
-  const harmonicKey = generateHarmonicKey(passphrase);
-  
-  // Create encryption key using the harmonic key
-  const key = CryptoJS.enc.Hex.parse(harmonicKey.substring(0, 32));
-  const iv = CryptoJS.enc.Hex.parse(harmonicKey.substring(32, 48));
-  
-  // Apply fractal encryption through AES
-  const encrypted = CryptoJS.AES.encrypt(message, key, { 
-    iv: iv,
-    mode: CryptoJS.mode.CBC,
-    padding: CryptoJS.pad.Pkcs7
-  });
-  
-  return encrypted.toString();
+  return sealWithPassphrase(message, passphrase);
 }
 
 /**
- * Decrypts a message using the TorusHash system
- * @param encryptedMessage - The encrypted message
- * @param passphrase - The passphrase for decryption
- * @returns Decrypted message
+ * Legacy decryption (pre-v2): AES-CBC with key and IV taken from the harmonic key.
+ * Decrypt-only; kept so wallets encrypted before the migration remain accessible.
  */
-export function decryptMessage(encryptedMessage: string, passphrase: string): string {
+export function legacyDecryptMessage(encryptedMessage: string, passphrase: string): string {
   try {
-    // Generate harmonic key from passphrase
     const harmonicKey = generateHarmonicKey(passphrase);
-    
-    // Create decryption key using the harmonic key
     const key = CryptoJS.enc.Hex.parse(harmonicKey.substring(0, 32));
     const iv = CryptoJS.enc.Hex.parse(harmonicKey.substring(32, 48));
-    
-    // Apply fractal decryption through AES
-    const decrypted = CryptoJS.AES.decrypt(encryptedMessage, key, { 
+    const decrypted = CryptoJS.AES.decrypt(encryptedMessage, key, {
       iv: iv,
       mode: CryptoJS.mode.CBC,
       padding: CryptoJS.pad.Pkcs7
     });
-    
     return decrypted.toString(CryptoJS.enc.Utf8);
-  } catch (error) {
-    console.error('Decryption failed:', error);
+  } catch {
     return '';
   }
+}
+
+/**
+ * Decrypts a message produced by encryptMessage (v2 envelope) or by the legacy
+ * harmonic-key scheme.
+ * @param encryptedMessage - The encrypted message
+ * @param passphrase - The passphrase for decryption
+ * @returns Decrypted message, or '' when the passphrase is wrong or data is corrupt
+ */
+export function decryptMessage(encryptedMessage: string, passphrase: string): string {
+  if (isV2Envelope(encryptedMessage)) {
+    try {
+      return openWithPassphrase(encryptedMessage, passphrase);
+    } catch {
+      return '';
+    }
+  }
+  return legacyDecryptMessage(encryptedMessage, passphrase);
+}
+
+/**
+ * Decrypts like decryptMessage and, when the input was legacy-format (or uses weaker
+ * scrypt parameters) and decrypted successfully, also returns the same plaintext
+ * re-encrypted under the current v2 envelope so the caller can replace what it stored.
+ */
+export function decryptMessageWithUpgrade(encryptedMessage: string, passphrase: string): { plaintext: string; upgraded: string | null } {
+  const plaintext = decryptMessage(encryptedMessage, passphrase);
+  if (!plaintext) return { plaintext: '', upgraded: null };
+  return { plaintext, upgraded: envelopeNeedsUpgrade(encryptedMessage) ? encryptMessage(plaintext, passphrase) : null };
 }
 
 /**

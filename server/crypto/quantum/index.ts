@@ -12,6 +12,7 @@
  */
 
 import crypto from 'crypto';
+import { hashPassword, verifyPassword, type PasswordVerification } from '../../../shared/security/password-hash';
 import { v4 as uuidv4 } from 'uuid';
 
 // Import sub-modules
@@ -260,61 +261,31 @@ export async function verifyQuantumAuthToken(
 }
 
 /**
- * Generate a quantum-resistant password hash
- * 
+ * Hash a password with the versioned scrypt format (AIFT-SECURITY-01).
+ *
  * @param password Password to hash
- * @returns Quantum-resistant password hash
+ * @returns `$aether-scrypt$v=1$...` encoded hash
  */
-export function hashPasswordQuantum(password: string): string {
-  // Use a strong hash function with high work factor
-  const salt = crypto.randomBytes(32);
-  
-  // First hash with SHA-512
-  const hash1 = crypto.createHash('sha512')
-    .update(Buffer.concat([Buffer.from(password), salt]))
-    .digest();
-  
-  // Second hash with SHA3-512 for quantum resistance
-  const hash2 = crypto.createHash('sha3-512')
-    .update(Buffer.concat([hash1, salt]))
-    .digest();
-  
-  // Return salt and hash
-  return salt.toString('hex') + ':' + hash2.toString('hex');
+export async function hashPasswordQuantum(password: string): Promise<string> {
+  return hashPassword(password);
 }
 
 /**
- * Verify a quantum-resistant password hash
- * 
- * @param password Password to verify
- * @param hash Stored password hash
+ * Verify a password against a stored hash. Accepts the current scrypt format and the
+ * legacy `salt:sha3(sha512)` format (verification only).
+ *
  * @returns Boolean indicating if password is valid
  */
-export function verifyPasswordQuantum(password: string, hash: string): boolean {
-  // Split hash into salt and hash
-  const [saltHex, hashHex] = hash.split(':');
-  
-  if (!saltHex || !hashHex) {
-    return false;
-  }
-  
-  const salt = Buffer.from(saltHex, 'hex');
-  
-  // First hash with SHA-512
-  const hash1 = crypto.createHash('sha512')
-    .update(Buffer.concat([Buffer.from(password), salt]))
-    .digest();
-  
-  // Second hash with SHA3-512 for quantum resistance
-  const hash2 = crypto.createHash('sha3-512')
-    .update(Buffer.concat([hash1, salt]))
-    .digest();
-  
-  // Compare hashes in constant time
-  return crypto.timingSafeEqual(
-    Buffer.from(hashHex, 'hex'),
-    hash2
-  );
+export async function verifyPasswordQuantum(password: string, hash: string): Promise<boolean> {
+  return (await verifyPassword(password, hash)).valid;
+}
+
+/**
+ * Verify and, after a successful legacy or weaker-parameter match, return the
+ * replacement hash the caller must persist (transparent rehash on authentication).
+ */
+export async function verifyPasswordQuantumWithUpgrade(password: string, hash: string): Promise<PasswordVerification> {
+  return verifyPassword(password, hash);
 }
 
 // Export the quantum security module
@@ -331,6 +302,7 @@ export const quantumSecurity = {
   verifyQuantumAuthToken,
   hashPasswordQuantum,
   verifyPasswordQuantum,
+  verifyPasswordQuantumWithUpgrade,
   kyber,
   dilithium,
   sphincs

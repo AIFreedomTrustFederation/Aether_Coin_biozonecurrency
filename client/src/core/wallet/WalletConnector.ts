@@ -6,7 +6,7 @@
  */
 
 import { EventEmitter } from 'events';
-import CryptoJS from 'crypto-js';
+import { deriveWalletKeys } from '../security/wallet-kdf';
 import * as ethers from 'ethers';
 import { formatEther } from '@ethersproject/units';
 
@@ -88,9 +88,10 @@ class WalletConnector extends EventEmitter {
   public initialize(encryptionKey: string): void {
     if (this.initialized) return;
     
-    // Set encryption key (hash it for security)
-    const hash = CryptoJS.SHA256(encryptionKey).toString();
-    this.encryptionKey = hash;
+    // Derive the session encryption key with scrypt and a fresh salt (AIFT-SECURITY-01).
+    // The connector never persisted data under the previous SHA-256 key, so nothing
+    // needs re-encryption.
+    this.encryptionKey = deriveWalletKeys(encryptionKey).encKey;
     
     // Initialize storage metrics for test mode
     this.storageMetrics = {

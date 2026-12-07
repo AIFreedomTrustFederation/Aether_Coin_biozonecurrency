@@ -32,22 +32,11 @@ export class LlmApiService {
    * @returns A secure, quantum-resistant API key
    */
   private generateApiKey(): string {
-    // Standard UUID as base
+    // Key material comes directly from the CSPRNG (AIFT-SECURITY-01). The prefix keeps
+    // the existing llm_quantum_{8}_{secret} shape; existing keys remain valid.
     const uuid = uuidv4();
-    
-    // Add quantum resistant padding using our custom implementation
-    const quantumSalt = this.quantum.generateQuantumSalt();
-    
-    // Create a time-based component for temporal security
-    const timeComponent = Date.now().toString(36);
-    
-    // Combine components with our fractal hashing technique
-    const baseString = `${uuid}_${quantumSalt}_${timeComponent}`;
-    const fractalHash = this.quantum.applyFractalHash(baseString);
-    
-    // Format as a friendly API key
-    // llm_quantum_{first8CharsOfUuid}_{fractalHashFirst16}
-    return `llm_quantum_${uuid.substring(0, 8)}_${fractalHash.substring(0, 16)}`;
+    const secret = crypto.randomBytes(16).toString('hex');
+    return `llm_quantum_${uuid.substring(0, 8)}_${secret}`;
   }
 
   /**

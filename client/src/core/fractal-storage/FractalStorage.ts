@@ -6,6 +6,7 @@
  */
 
 import CryptoJS from 'crypto-js';
+import { deriveWalletKeys, encryptWithKeys, decryptWithKeys, type DerivedKeys } from '../security/wallet-kdf';
 
 // Define node types
 type StorageNode = {
@@ -22,7 +23,9 @@ type StorageNode = {
 
 class FractalStorage {
   private initialized: boolean = false;
-  private encryptionKey: string = '';
+  // scrypt-derived keys (AIFT-SECURITY-01). Storage is in-memory only, so no ciphertext
+  // outlives the session and there is no legacy-format data to migrate.
+  private keys: DerivedKeys | null = null;
   private rootNode: StorageNode | null = null;
   private nodes: Record<string, StorageNode> = {};
   private storageFractalCoefficient: number = 0.0;
@@ -34,8 +37,8 @@ class FractalStorage {
   public initialize(encryptionKey: string): void {
     if (this.initialized) return;
     
-    // Set encryption key (hash it for security)
-    this.encryptionKey = CryptoJS.SHA256(encryptionKey).toString(CryptoJS.enc.Hex);
+    // Derive encryption and MAC keys with scrypt and a fresh per-session salt
+    this.keys = deriveWalletKeys(encryptionKey);
     
     // Create root node
     const rootId = this.generateNodeId();
@@ -403,8 +406,8 @@ class FractalStorage {
    * Private method to encrypt data
    */
   private encryptData(data: any): string {
-    const jsonData = JSON.stringify(data);
-    return CryptoJS.AES.encrypt(jsonData, this.encryptionKey).toString();
+    if (!this.keys) throw new Error('Fractal storage is not initialized');
+    return encryptWithKeys(JSON.stringify(data), this.keys);
   }
   
   /**
@@ -412,8 +415,8 @@ class FractalStorage {
    */
   private decryptData(encryptedData: string): any {
     try {
-      const decrypted = CryptoJS.AES.decrypt(encryptedData, this.encryptionKey).toString(CryptoJS.enc.Utf8);
-      return JSON.parse(decrypted);
+      if (!this.keys) throw new Error('Fractal storage is not initialized');
+      return JSON.parse(decryptWithKeys(encryptedData, this.keys));
     } catch (error) {
       console.error('Failed to decrypt data:', error);
       return null;

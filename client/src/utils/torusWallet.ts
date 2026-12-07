@@ -7,7 +7,7 @@
  * - Recursive security measures reflecting divine abundance
  */
 
-import { generateHarmonicKey, encryptMessage, decryptMessage, generateMnemonic, recoverFromMnemonic } from './torusHash';
+import { generateHarmonicKey, encryptMessage, decryptMessageWithUpgrade, generateMnemonic, recoverFromMnemonic } from './torusHash';
 import CryptoJS from 'crypto-js';
 import { ethers } from 'ethers';
 
@@ -99,8 +99,8 @@ export function recoverWalletFromMnemonic(mnemonic: string, passphrase: string):
  * @returns A recovered TorusWallet
  */
 export function recoverWalletFromEncryptedKey(encryptedPrivateKey: string, passphrase: string): TorusWallet {
-  // Decrypt the private key using our torus decryption
-  const privateKey = decryptMessage(encryptedPrivateKey, passphrase);
+  // Decrypt (v2 envelope or legacy harmonic format) and re-seal legacy values under v2.
+  const { plaintext: privateKey, upgraded } = decryptMessageWithUpgrade(encryptedPrivateKey, passphrase);
   
   if (!privateKey) {
     throw new Error('Failed to decrypt private key. Incorrect passphrase?');
@@ -117,7 +117,7 @@ export function recoverWalletFromEncryptedKey(encryptedPrivateKey: string, passp
     privateKey: wallet.privateKey,
     publicKey: wallet.publicKey,
     mnemonic: mnemonic,
-    encryptedPrivateKey: encryptedPrivateKey
+    encryptedPrivateKey: upgraded ?? encryptedPrivateKey
   };
 }
 
@@ -203,35 +203,55 @@ export function encryptWalletForStorage(wallet: TorusWallet, passphrase: string)
 }
 
 /**
- * Decrypts wallet data from secure storage
- * @param encryptedWallet - The encrypted wallet data
- * @param passphrase - The passphrase for decryption
- * @returns Decrypted wallet
+ * Unlocks wallet data from storage and migrates legacy encryption.
+ *
+ * Accepts the v2 scrypt envelope and the legacy harmonic-key format. When anything was
+ * legacy-encrypted, `migratedStorage` holds the same wallet re-encrypted under v2 and the
+ * caller should persist it in place of `encryptedWallet`; otherwise it is null. The
+ * decrypted private key must reproduce the stored address, so a wrong passphrase that
+ * happens to yield parseable legacy plaintext is still rejected.
  */
-export function decryptWalletFromStorage(encryptedWallet: string, passphrase: string): TorusWallet {
-  // Decrypt the wallet data
-  const decryptedJson = decryptMessage(encryptedWallet, passphrase);
-  
-  if (!decryptedJson) {
+export function unlockWalletFromStorage(encryptedWallet: string, passphrase: string): { wallet: TorusWallet; migratedStorage: string | null } {
+  const outer = decryptMessageWithUpgrade(encryptedWallet, passphrase);
+  if (!outer.plaintext) {
     throw new Error('Failed to decrypt wallet data. Incorrect passphrase?');
   }
   
-  // Parse the storage data
-  const storageData = JSON.parse(decryptedJson);
+  let storageData: { address: string; publicKey: string; mnemonic: string; encryptedPrivateKey: string };
+  try {
+    storageData = JSON.parse(outer.plaintext);
+  } catch {
+    throw new Error('Failed to decrypt wallet data. Incorrect passphrase?');
+  }
   
-  // Decrypt the private key using the passphrase
-  const privateKey = decryptMessage(storageData.encryptedPrivateKey, passphrase);
-  
-  if (!privateKey) {
+  const inner = decryptMessageWithUpgrade(storageData.encryptedPrivateKey, passphrase);
+  if (!inner.plaintext) {
     throw new Error('Failed to decrypt private key within wallet data');
   }
   
-  // Reconstruct the full wallet
-  return {
+  const derived = new ethers.Wallet(inner.plaintext);
+  if (derived.address.toLowerCase() !== String(storageData.address).toLowerCase()) {
+    throw new Error('Failed to decrypt private key within wallet data');
+  }
+  
+  const wallet: TorusWallet = {
     address: storageData.address,
-    privateKey: privateKey,
+    privateKey: inner.plaintext,
     publicKey: storageData.publicKey,
     mnemonic: storageData.mnemonic,
-    encryptedPrivateKey: storageData.encryptedPrivateKey
+    encryptedPrivateKey: inner.upgraded ?? storageData.encryptedPrivateKey
   };
+  
+  const migratedStorage = outer.upgraded || inner.upgraded ? encryptWalletForStorage(wallet, passphrase) : null;
+  return { wallet, migratedStorage };
+}
+
+/**
+ * Decrypts wallet data from secure storage
+ * @param encryptedWallet - The encrypted wallet data
+ * @param passphrase - The passphrase for decryption
+ * @returns Decrypted wallet (its encryptedPrivateKey is v2 even if the input was legacy)
+ */
+export function decryptWalletFromStorage(encryptedWallet: string, passphrase: string): TorusWallet {
+  return unlockWalletFromStorage(encryptedWallet, passphrase).wallet;
 }

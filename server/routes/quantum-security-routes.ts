@@ -309,12 +309,12 @@ router.get('/protected', quantumAuth.quantumAuthMiddleware, (req: Request, res: 
  * Hash a password using quantum-resistant hashing
  * POST /api/quantum/password/hash
  */
-router.post('/password/hash', validateInput(passwordHashSchema), (req: Request, res: Response) => {
+router.post('/password/hash', validateInput(passwordHashSchema), async (req: Request, res: Response) => {
   try {
     const { password } = req.body;
     
     // Hash the password
-    const hash = quantumAuth.hashPasswordQuantum(password);
+    const hash = await quantumAuth.hashPasswordQuantum(password);
     
     // Return the hash
     res.status(200).json({
@@ -333,16 +333,20 @@ router.post('/password/hash', validateInput(passwordHashSchema), (req: Request, 
  * Verify a password against a quantum-resistant hash
  * POST /api/quantum/password/verify
  */
-router.post('/password/verify', validateInput(passwordVerifySchema), (req: Request, res: Response) => {
+router.post('/password/verify', validateInput(passwordVerifySchema), async (req: Request, res: Response) => {
   try {
     const { password, hash } = req.body;
     
     // Verify the password
-    const isValid = quantumAuth.verifyPasswordQuantum(password, hash);
+    const result = await quantumAuth.verifyPasswordQuantumWithUpgrade(password, hash);
     
-    // Return the verification result
+    // Return the verification result. A legacy-format hash that verified is returned
+    // re-hashed under scrypt so the caller can replace the stored value.
     res.status(200).json({
-      valid: isValid
+      valid: result.valid,
+      format: result.format,
+      needsRehash: result.needsRehash,
+      ...(result.upgradedHash ? { upgradedHash: result.upgradedHash } : {})
     });
   } catch (error) {
     console.error('Error verifying password:', error);

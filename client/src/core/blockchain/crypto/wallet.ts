@@ -5,9 +5,12 @@
  * as well as cryptographic functions for signing and verifying transactions.
  */
 
-import { SHA256, HmacSHA256 } from 'crypto-js';
+import CryptoJS from 'crypto-js';
+import { sealWithPassphrase, openWithPassphrase, isV2Envelope } from '../../security/wallet-kdf';
 import { Transaction, AetherionWallet } from '../types';
 import * as ethers from 'ethers';
+
+const { SHA256 } = CryptoJS;
 
 // HD Wallet Path (similar to BIP44)
 const HD_PATH = "m/44'/60'/0'/0/0";
@@ -183,86 +186,82 @@ export function getAddressFromPublicKey(publicKey: string): string {
 }
 
 /**
- * Encrypt a private key with a password
+ * Encrypt a private key with a password (AIFT-SECURITY-01: scrypt v2 envelope).
+ *
+ * Values written before the migration were HMAC-SHA256 digests, i.e. one-way: they
+ * never contained recoverable key material, so there is nothing to migrate for them.
  * @param privateKey Private key to encrypt
  * @param password Password to encrypt with
- * @returns Encrypted private key
+ * @returns `aether:v2:scrypt:...` envelope
  */
 export function encryptPrivateKey(privateKey: string, password: string): string {
-  // In a real implementation, we would use proper encryption
-  // For example, ethers.Wallet has a encrypt method that uses AES-CTR
-  // with scrypt for key derivation
-  return HmacSHA256(privateKey, password).toString();
+  return sealWithPassphrase(privateKey, password);
 }
 
 /**
- * Decrypt a private key with a password
- * @param encryptedKey Encrypted private key
+ * Decrypt a private key produced by encryptPrivateKey.
+ * @param encryptedKey Encrypted private key (v2 envelope)
  * @param password Password to decrypt with
- * @returns Decrypted private key
+ * @returns Decrypted private key; throws on a wrong password
  */
 export function decryptPrivateKey(encryptedKey: string, password: string): string {
-  // In a real implementation, we would use proper decryption
-  // This is just a stub for the interface
-  throw new Error('Decryption not implemented in this demo');
+  if (!isV2Envelope(encryptedKey)) {
+    throw new Error('Legacy value is a one-way digest from the pre-v2 implementation; no key material is recoverable from it');
+  }
+  return openWithPassphrase(encryptedKey, password);
+}
+
+/** Pre-v2 keystores were simulated: 16-hex IV, 64-hex HMAC "ciphertext", no recoverable key. */
+function isLegacySimulatedKeystore(keystore: any): boolean {
+  const c = keystore?.crypto;
+  return typeof c?.cipherparams?.iv === 'string' && c.cipherparams.iv.length === 16
+    && typeof c?.ciphertext === 'string' && /^[0-9a-f]{64}$/.test(c.ciphertext);
 }
 
 /**
- * Create a keystore file (encrypted wallet)
+ * Create a keystore file (encrypted wallet): a standard Web3 Secret Storage v3 keystore
+ * (scrypt N=2^17, r=8, p=1; AES-128-CTR; keccak MAC) produced by ethers.
  * @param wallet Wallet to encrypt
  * @param password Password to encrypt with
  * @returns Keystore JSON string
  */
 export function createKeystore(wallet: AetherionWallet, password: string): string {
-  // In a real implementation, we would use something like:
-  // return ethers.Wallet.fromPrivateKey(wallet.privateKey).encrypt(password)
-  
-  // For this example, we'll just return a simulated keystore format
-  const keystore = {
-    version: 3,
-    id: SHA256(wallet.address + Date.now()).toString().substring(0, 8),
-    address: wallet.address.replace('0x', ''),
-    crypto: {
-      ciphertext: encryptPrivateKey(wallet.privateKey || '', password),
-      cipherparams: { iv: SHA256(password).toString().substring(0, 16) },
-      cipher: 'aes-128-ctr',
-      kdf: 'scrypt',
-      kdfparams: {
-        dklen: 32,
-        salt: SHA256(password + wallet.address).toString(),
-        n: 262144,
-        r: 8,
-        p: 1
-      },
-      mac: SHA256(password + wallet.privateKey).toString()
-    }
-  };
-  
-  return JSON.stringify(keystore);
+  if (!wallet.privateKey) {
+    throw new Error('Cannot create a keystore without a private key');
+  }
+  return ethers.encryptKeystoreJsonSync({ address: wallet.address, privateKey: wallet.privateKey }, password);
 }
 
 /**
  * Restore a wallet from a keystore file
  * @param keystoreJson Keystore JSON string
  * @param password Password to decrypt with
- * @returns Wallet object
+ * @returns Wallet object (with privateKey for v3 keystores)
  */
 export function restoreFromKeystore(keystoreJson: string, password: string): AetherionWallet {
-  // In a real implementation, we would use proper decryption
-  // For now, we'll simulate it
   try {
     const keystore = JSON.parse(keystoreJson);
     
     // Simple validation
-    if (!keystore.address || !keystore.crypto || !keystore.crypto.ciphertext) {
+    // Web3 v3 keystores spell the section "crypto" or "Crypto" (ethers writes the latter).
+    const section = keystore.crypto ?? keystore.Crypto;
+    if (!keystore.address || !section || !section.ciphertext) {
       throw new Error('Invalid keystore format');
     }
     
-    // In a real implementation, we would decrypt the private key here
-    // For this example, we're just creating a simulated wallet
+    if (isLegacySimulatedKeystore(keystore)) {
+      // Unchanged legacy behaviour: these files never held recoverable key material, so
+      // only the address is restored (exactly as before the migration).
+      return {
+        address: '0x' + String(keystore.address).replace(/^0x/, ''),
+        balance: 0
+      };
+    }
+    
+    const account = ethers.decryptKeystoreJsonSync(keystoreJson, password);
     return {
-      address: '0x' + keystore.address,
-      // We won't include the private key since we can't properly decrypt it in this demo
+      address: account.address,
+      privateKey: account.privateKey,
       balance: 0
     };
   } catch (error) {

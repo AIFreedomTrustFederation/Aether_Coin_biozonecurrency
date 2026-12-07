@@ -194,7 +194,7 @@ export async function hybridAuthMiddleware(req: Request, res: Response, next: Ne
  * @param password Password to hash
  * @returns Quantum-resistant password hash
  */
-export function hashPasswordQuantum(password: string): string {
+export function hashPasswordQuantum(password: string): Promise<string> {
   return quantumSecurity.hashPasswordQuantum(password);
 }
 
@@ -205,8 +205,15 @@ export function hashPasswordQuantum(password: string): string {
  * @param hash Stored password hash
  * @returns Boolean indicating if password is valid
  */
-export function verifyPasswordQuantum(password: string, hash: string): boolean {
+export function verifyPasswordQuantum(password: string, hash: string): Promise<boolean> {
   return quantumSecurity.verifyPasswordQuantum(password, hash);
+}
+
+/**
+ * Verify a password and return the replacement hash for legacy-format values.
+ */
+export function verifyPasswordQuantumWithUpgrade(password: string, hash: string) {
+  return quantumSecurity.verifyPasswordQuantumWithUpgrade(password, hash);
 }
 
 // Export the quantum authentication module
@@ -216,5 +223,6 @@ export const quantumAuth = {
   quantumAuthMiddleware,
   hybridAuthMiddleware,
   hashPasswordQuantum,
-  verifyPasswordQuantum
+  verifyPasswordQuantum,
+  verifyPasswordQuantumWithUpgrade
 };
