@@ -120,7 +120,7 @@ async function processSecurityEvent(event: QuantumSecurityEvent & { eventId: str
     // Apply automated actions if configured
     await applyAutomatedActions(event);
   } catch (error) {
-    console.error(`Error processing security event ${event.eventId}:`, error);
+    console.error('Error processing security event %s:', event.eventId, error);
   }
 }
 
@@ -424,7 +424,7 @@ async function getUserSecurityContext(userId: number): Promise<any> {
         : null
     };
   } catch (error) {
-    console.error(`Error getting user security context for user ${userId}:`, error);
+    console.error('Error getting user security context for user %s:', userId, error);
     return null;
   }
 }
@@ -469,7 +469,7 @@ async function updateAlgorithmUsageStats(algorithm: string, success: boolean): P
     // For now, we'll just log it
     console.log(`Algorithm usage: ${algorithm}, success: ${success}`);
   } catch (error) {
-    console.error(`Error updating algorithm usage stats for ${algorithm}:`, error);
+    console.error('Error updating algorithm usage stats for %s:', algorithm, error);
   }
 }
 
@@ -485,7 +485,7 @@ async function updateSecurityLevelStats(securityLevel: string, success: boolean)
     // For now, we'll just log it
     console.log(`Security level usage: ${securityLevel}, success: ${success}`);
   } catch (error) {
-    console.error(`Error updating security level stats for ${securityLevel}:`, error);
+    console.error('Error updating security level stats for %s:', securityLevel, error);
   }
 }
 
@@ -756,7 +756,7 @@ async function generateSecurityRecommendations(event: QuantumSecurityEvent & { e
       }
     }
   } catch (error) {
-    console.error(`Error generating security recommendations for event ${event.eventId}:`, error);
+    console.error('Error generating security recommendations for event %s:', event.eventId, error);
   }
 }
 

@@ -10,6 +10,15 @@ import { v4 as uuidv4 } from 'uuid';
 import { neon } from '@neondatabase/serverless';
 import postgres from 'postgres';
 import { DB_CONNECTION_STRING } from '../config';
+import {
+  allowedServiceUrlsFromEnv,
+  assertSafeServiceEndpoint,
+  HEALTH_CHECK_PATHS,
+  matchAllowedServiceUrl,
+  pickHealthCheckPath,
+  tokenMatches,
+  UnsafeTargetError,
+} from '../../shared/security/outbound';
 
 // Service registry schema
 const ServiceRegistrySchema = z.object({
@@ -18,7 +27,7 @@ const ServiceRegistrySchema = z.object({
   serviceType: z.enum(['blockchain', 'storage', 'identity', 'governance', 'training', 'sharding', 'bridge']),
   blockchainType: z.enum(['aethercoin', 'fractalcoin', 'filecoin', 'ethereum', 'other']).optional(),
   apiKey: z.string().optional(),
-  healthCheckPath: z.string().optional().default('/health'),
+  healthCheckPath: z.string().refine((p) => HEALTH_CHECK_PATHS.includes(p), `healthCheckPath must be one of ${HEALTH_CHECK_PATHS.join(', ')}`).optional().default('/health'),
   description: z.string().optional(),
 });
 
@@ -100,6 +109,51 @@ async function initializeDatabase() {
 }
 
 /**
+ * Registry mutations (register / update / deregister / manual health check)
+ * reach out to caller-supplied URLs, so they require the operator token in
+ * GATEWAY_ADMIN_TOKEN (header `x-gateway-admin-token`). Fails closed when the
+ * token is not configured.
+ */
+function requireGatewayAdmin(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const configured = process.env.GATEWAY_ADMIN_TOKEN;
+  if (!configured) {
+    return res.status(503).json({ error: 'Service registry administration is not configured' });
+  }
+  if (!tokenMatches(req.get('x-gateway-admin-token'), configured)) {
+    return res.status(401).json({ error: 'Gateway administrator authorization required' });
+  }
+  next();
+}
+
+/**
+ * Service endpoints must be listed by the operator in GATEWAY_ALLOWED_SERVICE_URLS
+ * (comma-separated base URLs). Outbound URLs are always built from the matching
+ * allow-list entry, never from request data.
+ */
+function allowedServiceUrls(): string[] {
+  return allowedServiceUrlsFromEnv(process.env.GATEWAY_ALLOWED_SERVICE_URLS);
+}
+
+async function validateServiceEndpoint(raw: string): Promise<string> {
+  const allowList = allowedServiceUrls();
+  const entry = matchAllowedServiceUrl(raw, allowList);
+  if (!entry) {
+    throw new UnsafeTargetError('Service endpoint is not in GATEWAY_ALLOWED_SERVICE_URLS');
+  }
+  await assertSafeServiceEndpoint(entry, { allowHosts: [new URL(entry).hostname] });
+  return entry;
+}
+
+/** Resolve a stored service to its allow-listed base URL at use time (the allow-list may have changed). */
+function safeEndpoint(service: ServiceInfo): string {
+  const entry = matchAllowedServiceUrl(service.endpoint, allowedServiceUrls());
+  if (!entry) {
+    throw new UnsafeTargetError(`Service ${service.name} endpoint is no longer allow-listed`);
+  }
+  return entry;
+}
+
+/**
  * Create the blockchain gateway router
  */
 export async function createBlockchainGateway() {
@@ -159,10 +213,11 @@ export async function createBlockchainGateway() {
   });
   
   // Register a new blockchain service
-  router.post('/register-service', async (req, res) => {
+  router.post('/register-service', requireGatewayAdmin, async (req, res) => {
     try {
       // Validate the request body
       const validatedData = ServiceRegistrySchema.parse(req.body);
+      validatedData.serviceEndpoint = await validateServiceEndpoint(validatedData.serviceEndpoint);
       
       // Check if service with this name already exists
       if (serviceRegistry.has(validatedData.serviceName)) {
@@ -218,6 +273,9 @@ export async function createBlockchainGateway() {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: 'Invalid service data', details: error.issues });
       }
+      if (error instanceof UnsafeTargetError) {
+        return res.status(400).json({ error: 'Invalid service endpoint', message: error.message });
+      }
       
       console.error('Failed to register service:', error);
       res.status(500).json({ error: 'Failed to register service' });
@@ -225,7 +283,7 @@ export async function createBlockchainGateway() {
   });
   
   // Update an existing service
-  router.put('/services/:serviceName', async (req, res) => {
+  router.put('/services/:serviceName', requireGatewayAdmin, async (req, res) => {
     const { serviceName } = req.params;
     
     // Check if service exists
@@ -236,6 +294,9 @@ export async function createBlockchainGateway() {
     try {
       // Validate the request body
       const validatedData = ServiceRegistrySchema.partial().parse(req.body);
+      if (validatedData.serviceEndpoint) {
+        validatedData.serviceEndpoint = await validateServiceEndpoint(validatedData.serviceEndpoint);
+      }
       
       // Get the current service info
       const currentService = serviceRegistry.get(serviceName)!;
@@ -283,6 +344,9 @@ export async function createBlockchainGateway() {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: 'Invalid service data', details: error.issues });
       }
+      if (error instanceof UnsafeTargetError) {
+        return res.status(400).json({ error: 'Invalid service endpoint', message: error.message });
+      }
       
       console.error('Failed to update service:', error);
       res.status(500).json({ error: 'Failed to update service' });
@@ -290,7 +354,7 @@ export async function createBlockchainGateway() {
   });
   
   // Deregister a service
-  router.delete('/services/:serviceName', async (req, res) => {
+  router.delete('/services/:serviceName', requireGatewayAdmin, async (req, res) => {
     const { serviceName } = req.params;
     
     // Check if service exists
@@ -316,7 +380,7 @@ export async function createBlockchainGateway() {
   });
   
   // Manually trigger health check for a service
-  router.post('/services/:serviceName/health-check', async (req, res) => {
+  router.post('/services/:serviceName/health-check', requireGatewayAdmin, async (req, res) => {
     const { serviceName } = req.params;
     
     // Check if service exists
@@ -367,7 +431,7 @@ export async function createBlockchainGateway() {
   });
   
   // Create dynamic proxy routes for registered services
-  router.use('/:serviceName/*', (req, res, next) => {
+  router.use('/:serviceName/*', async (req, res, next) => {
     const serviceName = req.params.serviceName;
     const service = serviceRegistry.get(serviceName);
     
@@ -380,9 +444,17 @@ export async function createBlockchainGateway() {
       // We'll allow the request, but log a warning
     }
     
+    let target: string;
+    try {
+      target = safeEndpoint(service);
+    } catch (error) {
+      console.warn('Refusing to proxy to unsafe endpoint for service %s:', serviceName, error);
+      return res.status(502).json({ error: 'Service endpoint rejected by gateway policy', service: serviceName });
+    }
+    
     // Create proxy to the service
     const proxy = createProxyMiddleware({
-      target: service.endpoint,
+      target,
       changeOrigin: true,
       pathRewrite: (path) => path.replace(`/blockchain-gateway/${serviceName}`, ''),
       onProxyReq: (proxyReq) => {
@@ -399,7 +471,7 @@ export async function createBlockchainGateway() {
         proxyReq.setHeader('X-Gateway-Timestamp', new Date().toISOString());
       },
       onError: (err, req, res) => {
-        console.error(`Proxy error for service ${serviceName}:`, err);
+        console.error('Proxy error for service %s:', serviceName, err);
         res.status(502).json({
           error: 'Service communication error',
           message: 'The gateway could not communicate with the requested service',
@@ -427,14 +499,14 @@ async function performHealthCheck(service: ServiceInfo): Promise<'healthy' | 'de
   try {
     console.log(`Performing health check for service: ${service.name}`);
     
-    const healthCheckUrl = `${service.endpoint}${service.healthCheckPath}`;
+    const healthCheckUrl = `${safeEndpoint(service)}${pickHealthCheckPath(service.healthCheckPath)}`;
     
     const headers: Record<string, string> = {};
     if (service.apiKey) {
       headers['X-API-Key'] = service.apiKey;
     }
     
-    const response = await fetch(healthCheckUrl, { headers });
+    const response = await fetch(healthCheckUrl, { headers, redirect: 'manual' });
     
     if (!response.ok) {
       throw new Error(`Health check failed with status: ${response.status}`);
@@ -447,7 +519,7 @@ async function performHealthCheck(service: ServiceInfo): Promise<'healthy' | 'de
       const healthCheck = HealthCheckResponseSchema.parse(data);
       service.healthStatus = healthCheck.status;
     } catch (error) {
-      console.warn(`Invalid health check response from ${service.name}:`, error);
+      console.warn('Invalid health check response from %s:', service.name, error);
       service.healthStatus = 'degraded';
     }
     
@@ -463,7 +535,7 @@ async function performHealthCheck(service: ServiceInfo): Promise<'healthy' | 'de
     
     return service.healthStatus;
   } catch (error) {
-    console.error(`Health check failed for service ${service.name}:`, error);
+    console.error('Health check failed for service %s:', service.name, error);
     
     service.healthStatus = 'unhealthy';
     service.lastHealthCheck = new Date();
@@ -491,7 +563,7 @@ function startPeriodicHealthChecks() {
     
     serviceRegistry.forEach(service => {
       performHealthCheck(service).catch(error => {
-        console.error(`Error during periodic health check for ${service.name}:`, error);
+        console.error('Error during periodic health check for %s:', service.name, error);
       });
     });
   }, CHECK_INTERVAL);

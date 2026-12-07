@@ -51,7 +51,7 @@ class StorageWrapper implements IStorage {
       
       return user;
     } catch (error) {
-      console.error(`Quantum security error accessing user ${id}:`, error);
+      console.error('Quantum security error accessing user %s:', id, error);
       throw error;
     }
   }
@@ -75,7 +75,7 @@ class StorageWrapper implements IStorage {
       // Apply quantum security using databaseStorage directly
       return await databaseStorage.getUserByUsername(username);
     } catch (error) {
-      console.error(`Quantum security error accessing username ${username}:`, error);
+      console.error('Quantum security error accessing username %s:', username, error);
       throw error;
     }
   }

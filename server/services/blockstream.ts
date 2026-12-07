@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { BITCOIN_ADDRESS_RE, BLOCK_ID_RE, HEX64_RE, requireMatch } from '../../shared/security/outbound';
 
 const BASE_URL = 'https://blockstream.info/api';
 
@@ -16,10 +17,10 @@ export const BlockstreamService = {
    */
   async getAddressInfo(address: string): Promise<any> {
     try {
-      const response = await axios.get(`${BASE_URL}/address/${address}`);
+      const response = await axios.get(`${BASE_URL}/address/${encodeURIComponent(requireMatch(address, BITCOIN_ADDRESS_RE, 'address'))}`);
       return response.data;
     } catch (error) {
-      console.error(`Error fetching address info for ${address}:`, error);
+      console.error('Error fetching address info for %s:', address, error);
       throw error;
     }
   },
@@ -31,10 +32,10 @@ export const BlockstreamService = {
    */
   async getAddressTxs(address: string): Promise<any> {
     try {
-      const response = await axios.get(`${BASE_URL}/address/${address}/txs`);
+      const response = await axios.get(`${BASE_URL}/address/${encodeURIComponent(requireMatch(address, BITCOIN_ADDRESS_RE, 'address'))}/txs`);
       return response.data;
     } catch (error) {
-      console.error(`Error fetching transactions for address ${address}:`, error);
+      console.error('Error fetching transactions for address %s:', address, error);
       throw error;
     }
   },
@@ -46,7 +47,7 @@ export const BlockstreamService = {
    */
   async getTransaction(txid: string): Promise<any> {
     try {
-      const response = await axios.get(`${BASE_URL}/tx/${txid}`);
+      const response = await axios.get(`${BASE_URL}/tx/${encodeURIComponent(requireMatch(txid, HEX64_RE, 'txid'))}`);
       return response.data;
     } catch (error) {
       console.error(`Error fetching transaction ${txid}:`, error);
@@ -103,7 +104,7 @@ export const BlockstreamService = {
    */
   async getBlock(blockId: string | number): Promise<any> {
     try {
-      const response = await axios.get(`${BASE_URL}/block/${blockId}`);
+      const response = await axios.get(`${BASE_URL}/block/${encodeURIComponent(requireMatch(String(blockId), BLOCK_ID_RE, 'block id'))}`);
       return response.data;
     } catch (error) {
       console.error(`Error fetching block ${blockId}:`, error);

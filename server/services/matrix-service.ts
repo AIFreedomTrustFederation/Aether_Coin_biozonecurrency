@@ -296,7 +296,7 @@ class MatrixService {
         try {
           await this.inviteToRoom(roomId, userId);
         } catch (error) {
-          console.error(`Error inviting ${userId} to Mysterion room:`, error);
+          console.error('Error inviting %s to Mysterion room:', userId, error);
         }
       }
     }

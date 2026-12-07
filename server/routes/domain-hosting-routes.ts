@@ -16,23 +16,43 @@ import {
   getDomainAnalytics
 } from '../services/domain-hosting-service';
 import { insertDomainConfigurationSchema } from '../../shared/schema';
+import { resolveWithinRoot } from '../../shared/security/outbound';
 
 // Setup router
 const router = Router();
 
-// Setup temporary storage for file uploads
+// Setup temporary storage for file uploads.
+// One private temp directory per request; client-supplied file names are
+// reduced to a safe basename so uploads cannot escape that directory.
+const UPLOAD_DIR_PREFIX = 'fractalcoin-upload-';
+
+function safeUploadFilename(originalName: string): string {
+  const base = path.basename(String(originalName || '')).replace(/[^A-Za-z0-9._-]/g, '_');
+  if (!base || base === '.' || base === '..' || base.startsWith('.')) {
+    return `upload-${Date.now()}`;
+  }
+  return base.slice(0, 200);
+}
+
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    // Create a unique temporary directory for each upload
-    const uniqueDir = path.join(os.tmpdir(), `fractalcoin-upload-${Date.now()}`);
-    fs.mkdirSync(uniqueDir, { recursive: true });
-    cb(null, uniqueDir);
+  destination: (req, _file, cb) => {
+    try {
+      const holder = req as typeof req & { uploadDir?: string };
+      if (!holder.uploadDir) {
+        holder.uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), UPLOAD_DIR_PREFIX));
+      }
+      cb(null, holder.uploadDir);
+    } catch (error) {
+      cb(error as Error, '');
+    }
   },
   filename: (_req, file, cb) => {
-    // Preserve original filename
-    cb(null, file.originalname);
+    cb(null, safeUploadFilename(file.originalname));
   }
 });
+
+/** Default root for server-side content deployments (override with DOMAIN_CONTENT_ROOT). */
+const DOMAIN_CONTENT_ROOT = path.resolve(process.env.DOMAIN_CONTENT_ROOT || path.join(process.cwd(), 'domain-content'));
 
 const upload = multer({ storage });
 
@@ -194,8 +214,16 @@ router.post('/domains/:id/deploy', authenticateUser, upload.array('files'), asyn
       return res.status(400).json({ error: 'No files uploaded' });
     }
     
-    // Get the directory where files were uploaded
-    uploadDir = path.dirname(files[0].path);
+    // Use the per-request directory created by the storage engine (never a client-derived path)
+    const requestUploadDir = (req as typeof req & { uploadDir?: string }).uploadDir;
+    if (!requestUploadDir) {
+      return res.status(400).json({ error: 'Upload directory unavailable' });
+    }
+    const verifiedUploadDir = resolveWithinRoot(os.tmpdir(), requestUploadDir);
+    if (!path.basename(verifiedUploadDir).startsWith(UPLOAD_DIR_PREFIX)) {
+      return res.status(400).json({ error: 'Upload directory unavailable' });
+    }
+    uploadDir = verifiedUploadDir;
     
     // Get deployment config
     const config = req.body.config ? JSON.parse(req.body.config) : {};
@@ -245,7 +273,14 @@ router.post('/domains/:id/deploy-path', authenticateUser, async (req, res) => {
       return res.status(400).json({ error: 'Content path is required' });
     }
     
-    const contentPath = req.body.contentPath;
+    // Content must live under the configured deployment root; arbitrary server
+    // paths (e.g. /etc, the app directory) must never be published.
+    let contentPath: string;
+    try {
+      contentPath = resolveWithinRoot(DOMAIN_CONTENT_ROOT, String(req.body.contentPath));
+    } catch {
+      return res.status(400).json({ error: 'Content path must be inside the deployment content root' });
+    }
     
     // Check if the path exists
     if (!fs.existsSync(contentPath)) {

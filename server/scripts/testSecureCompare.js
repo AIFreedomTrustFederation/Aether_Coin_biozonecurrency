@@ -5,7 +5,7 @@
  * how timing attacks work and how secure comparison prevents them.
  */
 
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
@@ -22,7 +22,7 @@ if (!fs.existsSync(outDir)) {
 // Compile the test file
 console.log('Compiling test file...');
 try {
-  execSync(`npx tsc ${testFile} --outDir ${outDir}`, { stdio: 'inherit' });
+  execFileSync('npx', ['tsc', testFile, '--outDir', outDir], { stdio: 'inherit' });
 } catch (error) {
   console.error('Error compiling test file:', error);
   process.exit(1);
@@ -31,7 +31,7 @@ try {
 // Run the compiled test
 console.log('\nRunning secure comparison tests...');
 try {
-  execSync(`node ${path.join(outDir, 'tests', 'secureCompare.test.js')}`, { stdio: 'inherit' });
+  execFileSync(process.execPath, [path.join(outDir, 'tests', 'secureCompare.test.js')], { stdio: 'inherit' });
 } catch (error) {
   console.error('Error running tests:', error);
   process.exit(1);

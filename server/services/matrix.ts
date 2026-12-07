@@ -111,7 +111,7 @@ export class MatrixService {
       this.roomsByUser[matrixId] = response.room_id;
       return response.room_id;
     } catch (error) {
-      console.error(`Error creating direct room with ${matrixId}:`, error);
+      console.error('Error creating direct room with %s:', matrixId, error);
       throw error;
     }
   }
@@ -152,7 +152,7 @@ export class MatrixService {
       const response = await this.client.sendEvent(roomId, 'm.room.message', content, '');
       return response.event_id;
     } catch (error) {
-      console.error(`Error sending notification to ${matrixId}:`, error);
+      console.error('Error sending notification to %s:', matrixId, error);
       throw error;
     }
   }
@@ -177,7 +177,7 @@ export class MatrixService {
       // Check if user exists in results
       return searchResult.results.some(user => user.user_id === matrixId);
     } catch (error) {
-      console.error(`Error verifying Matrix ID ${matrixId}:`, error);
+      console.error('Error verifying Matrix ID %s:', matrixId, error);
       return false;
     }
   }

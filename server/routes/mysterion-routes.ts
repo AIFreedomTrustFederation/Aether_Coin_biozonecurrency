@@ -188,7 +188,7 @@ mysterionRouter.post('/matrix/rooms', requireAuth, async (req: any, res) => {
       try {
         await matrixService.inviteToRoom(roomId, matrixId);
       } catch (error) {
-        console.error(`Error inviting user ${matrixId} to room:`, error);
+        console.error('Error inviting user %s to room:', matrixId, error);
         // Continue with other invites even if one fails
       }
     }
