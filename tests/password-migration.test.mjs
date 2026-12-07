@@ -158,3 +158,12 @@ test('migrated modules do not log or derive keys from bare SHA-256 of passwords'
     assert.doesNotMatch(read(f), /console\.(log|info|warn|error)/, f);
   }
 });
+
+test('server: API-key security signatures use salted scrypt, not fast digests', async () => {
+  const { QuantumSecurityService } = await import('../server/services/quantum-security-service.ts');
+  const svc = new QuantumSecurityService();
+  const a = svc.generateSecuritySignature('llm_quantum_deadbeef_' + 'a'.repeat(32));
+  const b = svc.generateSecuritySignature('llm_quantum_deadbeef_' + 'a'.repeat(32));
+  assert.match(a, /^[0-9a-f]{96}$/);
+  assert.notEqual(a, b);
+});

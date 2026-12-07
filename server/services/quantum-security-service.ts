@@ -102,18 +102,12 @@ export class QuantumSecurityService {
    * @returns Security signature as a hex string
    */
   generateSecuritySignature(value: string): string {
-    // Generate a unique nonce for this signature
-    const nonce = uuidv4();
-    
-    // Combine value with nonce
-    const signatureBase = `${value}:${nonce}:${Date.now()}`;
-    
-    // Apply nested hashing with quantum salt
-    const quantumSalt = this.generateQuantumSalt();
-    const signatureMaterial = `${signatureBase}:${quantumSalt}`;
-    
-    // Apply fractal hashing for quantum resistance
-    return this.applyFractalHash(signatureMaterial);
+    // AIFT-SECURITY-01: the signed value is an API key, so it is processed with a
+    // salted memory-hard KDF (scrypt) rather than fast digests. API keys are high-entropy
+    // CSPRNG output, so a moderate cost (N=2^14) suffices. Format: salt hex || scrypt hex.
+    const salt = crypto.randomBytes(16);
+    const digest = crypto.scryptSync(value, salt, 32, { N: 16384, r: 8, p: 1 });
+    return salt.toString('hex') + digest.toString('hex');
   }
 
   /**
