@@ -115,7 +115,7 @@
     "framer-motion": "^11.18.2",
     "glob": "^9.3.5",
     "helmet": "^8.1.0",
-    "http-proxy-middleware": "^3.0.3",
+    "http-proxy-middleware": "^3.0.11",
     "input-otp": "^1.2.4",
     "jspdf": "4.2.1",
     "lucide-react": "^0.453.0",
