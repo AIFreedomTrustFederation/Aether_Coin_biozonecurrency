@@ -9,6 +9,9 @@ import {
   assertSafeServiceEndpoint,
   isNonPublicAddress,
   isSafeHealthCheckPath,
+  allowedServiceUrlsFromEnv,
+  matchAllowedServiceUrl,
+  pickHealthCheckPath,
   resolveWithinRoot,
   tokenMatches,
   requireMatch,
@@ -62,7 +65,24 @@ test('health-check paths are plain absolute paths', () => {
   }
 });
 
-test('content paths stay inside the permitted root', () => {
+test('service endpoints must match the operator allow-list', () => {
+  const list = allowedServiceUrlsFromEnv(' https://node.example.org/ , http://chain-node:8545/rpc, ftp://x, not a url ');
+  assert.deepEqual(list, ['https://node.example.org', 'http://chain-node:8545/rpc']);
+  assert.equal(matchAllowedServiceUrl('https://node.example.org/', list), 'https://node.example.org');
+  assert.equal(matchAllowedServiceUrl('https://NODE.example.org', list), 'https://node.example.org');
+  assert.equal(matchAllowedServiceUrl('http://chain-node:8545/rpc?x=1', list), 'http://chain-node:8545/rpc');
+  for (const bad of ['https://node.example.org.evil.com', 'https://node.example.org/other', 'http://node.example.org',
+    'https://user:pw@node.example.org', 'http://169.254.169.254', 'nope']) {
+    assert.equal(matchAllowedServiceUrl(bad, list), undefined, bad);
+  }
+  assert.equal(matchAllowedServiceUrl('https://node.example.org', []), undefined);
+  assert.equal(pickHealthCheckPath('/healthz'), '/healthz');
+  assert.equal(pickHealthCheckPath('/../admin'), '/health');
+  assert.equal(pickHealthCheckPath(undefined), '/health');
+});
+
+test('content paths stay inside the permitted root'
+, () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'aift-sec-'));
   assert.equal(resolveWithinRoot(base, 'site'), path.join(base, 'site'));
   assert.equal(resolveWithinRoot(base, path.join(base, 'site', 'public')), path.join(base, 'site', 'public'));
@@ -101,7 +121,9 @@ test('gateway registry mutations require the admin guard and endpoint policy', (
     "router.post('/services/:serviceName/health-check', requireGatewayAdmin"]) {
     assert.ok(src.includes(route), route);
   }
-  assert.ok(src.includes('await safeEndpoint(service)'), 'endpoint re-validated at use time');
+  assert.ok(src.includes('target = safeEndpoint(service)'), 'proxy target comes from the allow-list');
+  assert.ok(src.includes('${safeEndpoint(service)}${pickHealthCheckPath('), 'health URL built from allow-list + fixed paths');
+  assert.ok(src.includes('GATEWAY_ALLOWED_SERVICE_URLS'));
   assert.ok(!src.includes('target: service.endpoint'), 'proxy must not target unvalidated endpoint');
 });
 

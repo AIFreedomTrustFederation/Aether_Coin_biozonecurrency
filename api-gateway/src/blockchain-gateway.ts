@@ -11,9 +11,11 @@ import { neon } from '@neondatabase/serverless';
 import postgres from 'postgres';
 import { DB_CONNECTION_STRING } from '../config';
 import {
-  allowedHostsFromEnv,
+  allowedServiceUrlsFromEnv,
   assertSafeServiceEndpoint,
-  isSafeHealthCheckPath,
+  HEALTH_CHECK_PATHS,
+  matchAllowedServiceUrl,
+  pickHealthCheckPath,
   tokenMatches,
   UnsafeTargetError,
 } from '../../shared/security/outbound';
@@ -25,7 +27,7 @@ const ServiceRegistrySchema = z.object({
   serviceType: z.enum(['blockchain', 'storage', 'identity', 'governance', 'training', 'sharding', 'bridge']),
   blockchainType: z.enum(['aethercoin', 'fractalcoin', 'filecoin', 'ethereum', 'other']).optional(),
   apiKey: z.string().optional(),
-  healthCheckPath: z.string().refine(isSafeHealthCheckPath, 'healthCheckPath must be a plain absolute path').optional().default('/health'),
+  healthCheckPath: z.string().refine((p) => HEALTH_CHECK_PATHS.includes(p), `healthCheckPath must be one of ${HEALTH_CHECK_PATHS.join(', ')}`).optional().default('/health'),
   description: z.string().optional(),
 });
 
@@ -123,13 +125,32 @@ function requireGatewayAdmin(req: express.Request, res: express.Response, next: 
   next();
 }
 
-function endpointPolicy() {
-  return { allowHosts: allowedHostsFromEnv(process.env.GATEWAY_ALLOWED_SERVICE_HOSTS) };
+/**
+ * Service endpoints must be listed by the operator in GATEWAY_ALLOWED_SERVICE_URLS
+ * (comma-separated base URLs). Outbound URLs are always built from the matching
+ * allow-list entry, never from request data.
+ */
+function allowedServiceUrls(): string[] {
+  return allowedServiceUrlsFromEnv(process.env.GATEWAY_ALLOWED_SERVICE_URLS);
 }
 
-/** Re-validate a stored endpoint at use time (DNS can change after registration). */
-async function safeEndpoint(service: ServiceInfo): Promise<string> {
-  return assertSafeServiceEndpoint(service.endpoint, endpointPolicy());
+async function validateServiceEndpoint(raw: string): Promise<string> {
+  const allowList = allowedServiceUrls();
+  const entry = matchAllowedServiceUrl(raw, allowList);
+  if (!entry) {
+    throw new UnsafeTargetError('Service endpoint is not in GATEWAY_ALLOWED_SERVICE_URLS');
+  }
+  await assertSafeServiceEndpoint(entry, { allowHosts: [new URL(entry).hostname] });
+  return entry;
+}
+
+/** Resolve a stored service to its allow-listed base URL at use time (the allow-list may have changed). */
+function safeEndpoint(service: ServiceInfo): string {
+  const entry = matchAllowedServiceUrl(service.endpoint, allowedServiceUrls());
+  if (!entry) {
+    throw new UnsafeTargetError(`Service ${service.name} endpoint is no longer allow-listed`);
+  }
+  return entry;
 }
 
 /**
@@ -196,7 +217,7 @@ export async function createBlockchainGateway() {
     try {
       // Validate the request body
       const validatedData = ServiceRegistrySchema.parse(req.body);
-      validatedData.serviceEndpoint = await assertSafeServiceEndpoint(validatedData.serviceEndpoint, endpointPolicy());
+      validatedData.serviceEndpoint = await validateServiceEndpoint(validatedData.serviceEndpoint);
       
       // Check if service with this name already exists
       if (serviceRegistry.has(validatedData.serviceName)) {
@@ -274,7 +295,7 @@ export async function createBlockchainGateway() {
       // Validate the request body
       const validatedData = ServiceRegistrySchema.partial().parse(req.body);
       if (validatedData.serviceEndpoint) {
-        validatedData.serviceEndpoint = await assertSafeServiceEndpoint(validatedData.serviceEndpoint, endpointPolicy());
+        validatedData.serviceEndpoint = await validateServiceEndpoint(validatedData.serviceEndpoint);
       }
       
       // Get the current service info
@@ -425,7 +446,7 @@ export async function createBlockchainGateway() {
     
     let target: string;
     try {
-      target = await safeEndpoint(service);
+      target = safeEndpoint(service);
     } catch (error) {
       console.warn('Refusing to proxy to unsafe endpoint for service %s:', serviceName, error);
       return res.status(502).json({ error: 'Service endpoint rejected by gateway policy', service: serviceName });
@@ -478,10 +499,7 @@ async function performHealthCheck(service: ServiceInfo): Promise<'healthy' | 'de
   try {
     console.log(`Performing health check for service: ${service.name}`);
     
-    if (!isSafeHealthCheckPath(service.healthCheckPath)) {
-      throw new UnsafeTargetError('Unsafe health check path');
-    }
-    const healthCheckUrl = `${await safeEndpoint(service)}${service.healthCheckPath}`;
+    const healthCheckUrl = `${safeEndpoint(service)}${pickHealthCheckPath(service.healthCheckPath)}`;
     
     const headers: Record<string, string> = {};
     if (service.apiKey) {

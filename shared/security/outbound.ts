@@ -62,6 +62,44 @@ export function allowedHostsFromEnv(value: string | undefined): string[] {
   return (value || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
 }
 
+/** Normalise a base URL for comparison: drop trailing slashes, query and fragment. */
+export function normalizeBaseUrl(raw: string): string | undefined {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
+    if (url.username || url.password) return undefined;
+    url.search = '';
+    url.hash = '';
+    return url.toString().replace(/\/+$/, '');
+  } catch {
+    return undefined;
+  }
+}
+
+/** Parse an operator allow-list of service base URLs (comma separated). */
+export function allowedServiceUrlsFromEnv(value: string | undefined): string[] {
+  return (value || '').split(',')
+    .map((v) => normalizeBaseUrl(v.trim()))
+    .filter((v): v is string => typeof v === 'string');
+}
+
+/**
+ * Return the operator-configured allow-list entry matching `endpoint`, or undefined.
+ * Callers must build outbound URLs from the returned entry, never from `endpoint`.
+ */
+export function matchAllowedServiceUrl(endpoint: string, allowList: string[]): string | undefined {
+  const normalized = normalizeBaseUrl(endpoint);
+  if (!normalized) return undefined;
+  return allowList.find((entry) => entry === normalized);
+}
+
+/** Health-check paths the gateway will request; anything else falls back to /health. */
+export const HEALTH_CHECK_PATHS = ['/health', '/healthz', '/status', '/api/health', '/api/status'];
+
+export function pickHealthCheckPath(value: string | undefined): string {
+  return HEALTH_CHECK_PATHS.find((p) => p === value) || '/health';
+}
+
 async function defaultResolve(hostname: string): Promise<string[]> {
   const records = await dnsLookup(hostname, { all: true, verbatim: true });
   return records.map((r) => r.address);
