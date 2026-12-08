@@ -196,3 +196,20 @@ test('disabled legacy payment and vault boundaries have no provider or filesyste
   assert.doesNotMatch(read('server/routes/quantum-secure-payment.ts'), /stripeService|openSourcePaymentService|userId:\s*1/);
   assert.doesNotMatch(read('server/services/quantum-vault.ts'), /fs\/promises|randomBytes|writeFile|unlink/);
 });
+
+test('legacy LLM credential router refuses requests before session, storage or provider access', async () => {
+  const { legacyLlmCredentialsUnavailable } = await import('../server/routes/llm-api-routes.ts');
+  let status; let body; const headers = {};
+  const req = new Proxy({}, { get() { throw new Error('request data must not be read'); } });
+  const res = { set: (key, value) => { headers[key] = value; return res; },
+    status: (value) => { status = value; return res; },
+    json: (value) => { body = value; return res; } };
+  legacyLlmCredentialsUnavailable(req, res);
+  assert.equal(status, 503);
+  assert.equal(body.available, false);
+  assert.equal(body.code, 'LLM_CREDENTIALS_UNAVAILABLE');
+  assert.equal(headers['Cache-Control'], 'no-store');
+  const source = read('server/routes/llm-api-routes.ts');
+  assert.match(source, /llmApiRouter\.use\(legacyLlmCredentialsUnavailable\)/);
+  assert.doesNotMatch(source, /llmApiService|StorageWrapper|directAdminAuth|bcrypt|session\.|llmApiRouter\.(post|get|patch|delete)/);
+});
