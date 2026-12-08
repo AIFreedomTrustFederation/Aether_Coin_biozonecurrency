@@ -172,3 +172,27 @@ test('legacy quantum auth and cryptography fail closed instead of manufacturing 
   assert.match(routes, /available: false/);
   assert.match(routes, /status\(503\)/);
 });
+
+test('disabled legacy payment and vault boundaries have no provider or filesystem side effects', async () => {
+  const { registerQuantumSecurePaymentRoutes } = await import('../server/routes/quantum-secure-payment.ts');
+  const registered = [];
+  const app = { post: (route, fn) => registered.push([route, fn]), get: (route, fn) => registered.push([route, fn]) };
+  registerQuantumSecurePaymentRoutes(app);
+  assert.equal(registered.length, 3);
+  for (const [, handler] of registered) {
+    let status; let body;
+    const res = { status: (value) => { status = value; return res; }, json: (value) => { body = value; } };
+    handler({}, res);
+    assert.equal(status, 503);
+    assert.equal(body.code, 'PQC_UNAVAILABLE');
+  }
+  const vault = await import('../server/services/quantum-vault.ts');
+  for (const op of [
+    () => vault.storeApiKey(1, 'test', 'fixture'),
+    () => vault.retrieveApiKey(1, 'fixture'),
+    () => vault.deleteApiKey(1, 'fixture'),
+    () => vault.listApiKeysForUser(1)
+  ]) await assert.rejects(op, error => error.code === 'VAULT_UNAVAILABLE');
+  assert.doesNotMatch(read('server/routes/quantum-secure-payment.ts'), /stripeService|openSourcePaymentService|userId:\s*1/);
+  assert.doesNotMatch(read('server/services/quantum-vault.ts'), /fs\/promises|randomBytes|writeFile|unlink/);
+});

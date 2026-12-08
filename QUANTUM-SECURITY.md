@@ -11,3 +11,9 @@ The legacy post-quantum interfaces are unavailable. Earlier simulated key genera
 - Audit remaining wallet, vault, payment, validator, client UI and historical documentation independently before authorizing related functionality. This change does not establish production deployment or incident containment.
 
 Test-only fixtures may exercise real security logic, but no production code may simulate success, balances, payments, authorization, verification, keys or signatures.
+
+## Legacy payment and vault boundaries
+
+Legacy quantum-labeled payment routes and service methods refuse operations before contacting payment providers or recording a payment. Other approved payment pathways are not changed.
+
+The legacy vault generated a different random encryption key during retrieval than during storage. Vault operations are disabled pending a separately approved migration using genuine secret-managed authenticated encryption. Existing files are preserved; recovery is not assumed. Inventory affected credentials privately, rotate at the provider where necessary, and enroll them into an independently verified vault. Do not erase existing ciphertext or metadata without authorized retention/deletion procedures.
