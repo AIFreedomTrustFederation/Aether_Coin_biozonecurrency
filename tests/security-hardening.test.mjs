@@ -198,7 +198,7 @@ test('disabled legacy payment and vault boundaries have no provider or filesyste
 });
 
 test('legacy LLM credential router refuses requests before session, storage or provider access', async () => {
-  const { legacyLlmCredentialsUnavailable } = await import('../server/routes/llm-api-routes.ts');
+  const { legacyLlmCredentialsUnavailable } = await import('../server/routes/llm-credentials-unavailable.ts');
   let status; let body; const headers = {};
   const req = new Proxy({}, { get() { throw new Error('request data must not be read'); } });
   const res = { set: (key, value) => { headers[key] = value; return res; },
@@ -211,5 +211,5 @@ test('legacy LLM credential router refuses requests before session, storage or p
   assert.equal(headers['Cache-Control'], 'no-store');
   const source = read('server/routes/llm-api-routes.ts');
   assert.match(source, /llmApiRouter\.use\(legacyLlmCredentialsUnavailable\)/);
-  assert.doesNotMatch(source, /llmApiService|StorageWrapper|directAdminAuth|bcrypt|session\.|llmApiRouter\.(post|get|patch|delete)/);
+  assert.doesNotMatch(source + read('server/routes/llm-credentials-unavailable.ts'), /llmApiService|StorageWrapper|directAdminAuth|bcrypt|session\.|llmApiRouter\.(post|get|patch|delete)/);
 });
