@@ -71,3 +71,36 @@ The Living Spectrum, Green Zone, Eternal Breath, awakening of imagination, parad
 Repository application (proposed): Use existing treasury and circulation kernels; Fibonacci weights are permitted only within reconciled funded envelopes under adopted policy. Preserve monetary constitution, anti-wash protections, exact integer conservation, obligations/reserves, authorizations, and independent security/math acceptance. V39 security and treasury PRs remain separate; no minting, signing or settlement follows from doctrine.
 
 Before implementation, inspect existing contracts and reuse their owners; distinguish proposed, adopted, implemented, verified and operational states. Do not create duplicate engines, fake operational evidence, or bypass independent acceptance or protected integration. Reconcile references to the reviewed canonical version before adoption.
+
+## V43 human-approval reconciliation (documentation only)
+
+Status: 2026-12-08 reconciliation against ledger #82 and live PR head c48099c615ad47470638c8332fd1e9484724de95. Documentation only: this adds the classification below and changes no code, behavior, permissions, rulesets, required checks, release hold, consent, privacy, attribution, licensing or opt-out. The PR stays a draft and is not merged. No production activation or independent acceptance is claimed.
+
+### Findings (policy instances)
+
+| File:lines | Gate / finding | Class | Disposition |
+|---|---|---|---|
+| `AGENTS.md:103-117` | Constitutional monetary changes; production identity/circulation rules; circulation pool activation/expansion; validator authorization changes; high-risk wallet/custody features; production security claims; private data publication; destructive repository operations; bridges/external anchoring affecting funds; Federation-operated canonical exchange/redemption; reserve/custody policy changes; legal/regulatory launch sign-off. | A3 | Retained. These are sovereign/constitutional/financial/legal gates, not routine engineering approval. |
+| `docs/security-and-privacy.md:21-30` | Token taxonomy, production security claims, custody/payment/transaction authorization changes, private user/wallet/vault data publication, destructive database/wallet/repository operations, production deployment or route changes. | A2/A3 | Retained. Scoped to sensitive systems and data. |
+| `docs/consensus-and-governance.md:31,172` | Production validator authorization needs operator-independence policy; AI-controlled service principals may have permissions explicitly delegated by humans/institutions but not silently become constitutional citizenship. | A2/A3 | Retained. Prevents AI from acquiring governance or validator authority. |
+| `docs/recursive-living-treasury.md:41,55,79,80` | Ratios/priorities/caps remain proposals subject to documented human approval; scoped consent, independent acceptance/evidence and authorized settlement; broker authorization, privacy, consent/revocation and independently reviewed human approvals; qualified legal/labor/tax/financial/security/custody/governance review before activation. | A2/A3 | Retained. Financial and privacy gates; no live balances or authorization are established. |
+| `docs/validation.md:174` | Never mutate production schema without explicit human approval and a reviewed migration plan. | A3 | Retained. Destructive/canonical schema operation. |
+| `HUMAN-RIGHTS-AND-SAFEGUARDS.md:117` | Affected people must have a path to human review appropriate to risk when automated systems influence identity, eligibility, circulation, fraud flags, conversion access or governance. | A2/A3 | Retained. Rights-holder review path. |
+| `docs/regulatory-launch-gate.md:7` | Canonical ATC conversion remains disabled until legal and operational review for the actual jurisdictions, counterparties, custody model, assets and flows. | A3 | Retained. Release hold preserved; not a blanket gate. |
+
+Class key: A0 routine engineering, automated verification sufficient; A1 routine engineering with review/tests but no substantive human authorization; A2 sensitive, requiring explicit standing authorization, independent verification and predefined limits; A3 sovereign, covering constitutional change, new financial authority, expanded agent privileges, private-information disclosure without consent, destructive canonical operations and binding legal commitments.
+
+### Scope
+
+22 files with approval-language hits; 9 policy instances classified. Human-approval mentions outside the policy files are prose, creative, UI or data-schema notes, not approval gates. The full machine-readable inventory (506 lines / 306 files) is in the V43 scratch ledger; this section records the policy instances that govern the repository.
+
+### Preserved
+
+- Monetary constitution (no terminal cap, no premine, no private genesis allocation, no token-weighted governance) unchanged.
+- Privacy, consent/revocation, attribution and licensing unchanged.
+- Canonical exchange launch hold and private-data publication hold unchanged.
+
+### Non-claims
+
+- No merge, no deploy, no production change, no ruleset or required-check change, and no independent acceptance.
+- This commit is documentation-only; it does not enact runtime policy, grant authority or publish/deploy anything.
