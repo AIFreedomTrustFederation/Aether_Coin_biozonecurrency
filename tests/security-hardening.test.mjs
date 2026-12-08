@@ -145,3 +145,30 @@ test('secure-compare test runner does not build shell command strings', () => {
   assert.ok(!/execSync\(/.test(src));
   assert.ok(src.includes("execFileSync('npx', ['tsc', testFile, '--outDir', outDir]"));
 });
+
+test('legacy quantum auth and cryptography fail closed instead of manufacturing trust', async () => {
+  const { requireVerifiedPostQuantum } = await import('../server/crypto/quantum/unavailable.ts');
+  assert.throws(() => requireVerifiedPostQuantum(), error => error.code === 'PQC_UNAVAILABLE');
+  const { QuantumSecurityService } = await import('../server/services/quantum-security-service.ts');
+  const service = new QuantumSecurityService();
+  const value = 'test-only-high-entropy-fixture';
+  const digest = service.generateSecuritySignature(value);
+  assert.equal(service.verifySecuritySignature(value, digest), true);
+  assert.equal(service.verifySecuritySignature('different-value', digest), false);
+  assert.equal(service.verifySecuritySignature(value, '0'.repeat(96)), false);
+  assert.equal(service.verifySecuritySignature(value, 'not-a-digest'), false);
+  assert.throws(() => service.generateTemporalQuantumToken(1, 'test', 1000));
+  assert.equal(service.verifyTemporalQuantumToken('invalid', 'test'), null);
+  const middleware = read('server/middleware/quantum-auth.ts');
+  assert.doesNotMatch(middleware, /\bnext\s*\(|userId:\s*1/);
+  assert.match(middleware, /status\(503\)/);
+  for (const name of ['kyber', 'dilithium', 'sphincs', 'hybrid']) {
+    const module = read('server/crypto/quantum/' + name + '.ts');
+    assert.match(module, /isAvailable: false/);
+    assert.match(module, /requireVerifiedPostQuantum/);
+    assert.doesNotMatch(module, /randomBytes|createCipher|createHmac|return true/);
+  }
+  const routes = read('server/routes/quantum-security-routes.ts');
+  assert.match(routes, /available: false/);
+  assert.match(routes, /status\(503\)/);
+});
