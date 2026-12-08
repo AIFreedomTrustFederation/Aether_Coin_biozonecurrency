@@ -35,6 +35,10 @@ During early Federation development, this repository uses a main-only workflow.
 - `docs/status.md` records the public claim boundary.
 - `docs/validation.md` records verification expectations.
 
+## Recursive living treasury (V37 proposal)
+
+The canonical technical design is [AIFT-TREASURY-01](recursive-living-treasury.md). Membership revenue, operator cash/liabilities, Pulse allowances, ATC and Circleunchain evidence remain distinct. Other applications consume scoped, authorized budget/entitlement interfaces; none may create independent spending or mint authority. This is design documentation only.
+
 ## Federation Data Ownership
 
 Aetherion may define local schemas and references for:

@@ -19,6 +19,10 @@ Nothing in this directory should be described as a production Layer 1 until a re
 - `reference/circulation-exchange.test.mjs` — circulation anti-wash and bounded canonical-exchange invariants.
 - `simulation/biozoe-sim.mjs` — dependency-light economic cohort simulation.
 
+## Operator treasury design (proposed)
+
+[AIFT-TREASURY-01 — Recursive Living Treasury and Solvency Engine](../docs/recursive-living-treasury.md) specifies cash-backed service commitments, nested allocation and separate Circleunchain receipts. It does not amend the monetary constitution, change issuance defaults or authorize conversion, custody or settlement.
+
 ## Authority boundary
 
 The reference implementation specifies economic legality. It intentionally does not pretend to implement production signatures, validator networking, BFT finality, private personhood proofs, production circulation-receipt cryptography, audited key custody, external reserve custody, licensed exchange operations, bridge custody, or production governance execution.
