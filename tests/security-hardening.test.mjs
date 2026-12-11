@@ -213,3 +213,21 @@ test('legacy LLM credential router refuses requests before session, storage or p
   assert.match(source, /llmApiRouter\.use\(legacyLlmCredentialsUnavailable\)/);
   assert.doesNotMatch(source + read('server/routes/llm-credentials-unavailable.ts'), /llmApiService|StorageWrapper|directAdminAuth|bcrypt|session\.|llmApiRouter\.(post|get|patch|delete)/);
 });
+
+test('legacy request validator refuses all authentication levels and untrusted fields', async () => {
+  const { validateRequest } = await import('../quantum-validator/src/validator.ts');
+  const unreadable = new Proxy({}, { get() { throw new Error('untrusted request data must not be read'); } });
+  for (const level of [1, 2, 3, 4, 5, 0, NaN]) {
+    for (const request of [{}, { signature: 'fixture', timestamp: Date.now() }, unreadable]) {
+      const result = validateRequest(request, level);
+      assert.equal(result.isValid, false);
+      assert.equal(result.securityScore, 0);
+      assert.equal(result.threatLevel, 'high');
+    }
+  }
+  const gateway = read('api-gateway/src/index.ts');
+  assert.match(gateway, /status\(503\)/);
+  assert.match(gateway, /GATEWAY_AUTH_UNAVAILABLE/);
+  assert.match(gateway, /listen\(port, '127\.0\.0\.1'/);
+  assert.doesNotMatch(gateway, /createProxyMiddleware|validateRequest\(|X-API-Gateway-Validated|BACKEND_URL|\bnext\s*\(/);
+});
