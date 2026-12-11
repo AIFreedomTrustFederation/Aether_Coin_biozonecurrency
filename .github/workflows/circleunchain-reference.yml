@@ -1,0 +1,58 @@
+name: Circleunchain reference package
+on:
+  pull_request:
+    paths:
+      - 'packages/circle-core/**'
+      - '.github/workflows/circleunchain-reference.yml'
+      - 'docs/circleunchain-native-migration.md'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/circle-core/**'
+      - '.github/workflows/circleunchain-reference.yml'
+      - 'docs/circleunchain-native-migration.md'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch triggering commit
+        env:
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          git init
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$TARGET_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+      - name: Run signed circle reference tests
+        run: npm --prefix packages/circle-core test
+      - name: Pack twice and install offline
+        run: |
+          set -Eeuo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          mkdir "$work/one" "$work/two" "$work/consumer"
+          (cd packages/circle-core && npm pack --ignore-scripts --pack-destination "$work/one" && npm pack --ignore-scripts --pack-destination "$work/two")
+          cmp "$work/one/aift-circle-core-0.1.0.tgz" "$work/two/aift-circle-core-0.1.0.tgz"
+          sha256sum "$work/one/aift-circle-core-0.1.0.tgz"
+          cd "$work/consumer"
+          printf '{"name":"circle-offline-consumer","version":"0.0.0","private":true,"type":"module"}\n' > package.json
+          npm install --offline --ignore-scripts --no-audit --no-fund "$work/one/aift-circle-core-0.1.0.tgz"
+          node --input-type=module <<'JS'
+          import { createCircle, eventBytes } from '@aift/circle-core';
+          import { generateKeyPairSync, sign, createHash } from 'node:crypto';
+          const k = generateKeyPairSync('ed25519');
+          const c = createCircle('offline', k.publicKey.export({type:'spki',format:'pem'}));
+          const e = {circle:'offline',revision:1,previous:'0'.repeat(64),kind:'witness',evidence:createHash('sha256').update('fixture').digest('hex')};
+          c.apply({...e,signature:sign(null,eventBytes(e),k.privateKey).toString('base64url')});
+          if(c.snapshot().revision!==1)process.exit(1);
+          JS
+      - name: Verify clean checkout
+        run: test -z "$(git status --porcelain)"

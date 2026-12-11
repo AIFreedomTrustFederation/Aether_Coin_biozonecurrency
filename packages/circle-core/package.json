@@ -1,0 +1,11 @@
+{
+  "name": "@aift/circle-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Circleunchain nonmonetary signed evidence reference kernel",
+  "exports": "./index.mjs",
+  "files": ["index.mjs", "README.md"],
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}
