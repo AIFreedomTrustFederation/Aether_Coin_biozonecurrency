@@ -39,7 +39,9 @@ export function openCircleStore(file, circle, ownerPem, { initialize = false, ch
   const owner = createPublicKey(ownerPem);
   requireRule(owner.asymmetricKeyType === 'ed25519', 'KEY_TYPE');
   const fingerprint = sha(owner.export({ type: 'spki', format: 'der' }));
-  createCircle(circle, ownerPem); // validate circle and key even when opening missing state
+  // Snapshot the public key so mutable caller-owned PEM buffers cannot change trust.
+  const pinnedOwnerPem = owner.export({ type: 'spki', format: 'pem' });
+  createCircle(circle, pinnedOwnerPem); // validate circle and key even when opening missing state
   const expected = checkpoint === undefined ? undefined : { ...checkpoint };
   if (expected) requireRule(Number.isSafeInteger(expected.revision) && expected.revision >= 0
     && expected.revision <= MAX_EVENTS && typeof expected.previous === 'string'
@@ -69,7 +71,7 @@ export function openCircleStore(file, circle, ownerPem, { initialize = false, ch
       requireRule(Array.isArray(record) && record.length === 4 && record[0] === PROFILE
         && record[1] === circle && record[2] === fingerprint && Array.isArray(record[3])
         && record[3].length <= MAX_EVENTS && serialize(record[3]) === text, 'STORE_SCHEMA');
-      const core = createCircle(circle, ownerPem);
+      const core = createCircle(circle, pinnedOwnerPem);
       let anchored = !expected || (expected.revision === 0 && expected.previous === ZERO);
       for (const wire of record[3]) {
         const result = core.apply(decodeEnvelope(wire));

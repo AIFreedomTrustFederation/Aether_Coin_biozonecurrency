@@ -76,3 +76,19 @@ test('existing writer lock is never silently removed', t => {
   assert.throws(() => a.snapshot(), /EEXIST/);
   assert.equal(readFileSync(file+'.lock','utf8'), 'operator inspection required');
 });
+
+test('mutating the caller PEM buffer cannot replace the pinned store owner', t => {
+  const { file, pem, make } = fixture(t);
+  const mutable = Buffer.from(pem);
+  const a = openCircleStore(file, 'research', mutable, { initialize: true });
+  const before = readFileSync(file);
+  const replacement = generateKeyPairSync('ed25519');
+  const replacementPem = replacement.publicKey.export({ type: 'spki', format: 'pem' });
+  assert.equal(Buffer.byteLength(replacementPem), mutable.length);
+  mutable.write(replacementPem);
+  const state = a.snapshot();
+  assert.throws(() => a.commit(make(state, 'witness', hash('forged replacement'), replacement.privateKey)), /SIGNATURE/);
+  assert.deepEqual(readFileSync(file), before);
+  assert.equal(a.commit(make(state)).state.revision, 1);
+  assert.equal(openCircleStore(file, 'research', pem).snapshot().revision, 1);
+});
