@@ -71,3 +71,7 @@ Start with durable conditional writes and authenticated replay/recovery on one n
 | 9 | Independent security and economic evaluation, applicable legal/consumer/custody review, constitutional approvals/timelock and explicitly authorized release. |
 
 AIFT-Forge handles artifact pipelines; VPS hosts independent nodes; website publishes evidence-derived maturity only. No AI output authorizes money, consent or governance. Use the existing Federation coordination ledger, record commit/artifact digests and actual test commands/results. Open focused PRs against main, preserve reference code until migration parity is proven, and keep monetary/exchange flags disabled until each separately authorized gate passes. No simulated tests counted as live execution.
+
+## V∞ architecture continuation
+
+See [Biozoe Civilization Engine: executable architecture and acceptance program](biozoe-civilization-engine-architecture.md) for BiozoeScript, bounded BiozoeVM, Currency Factory, CircleCommons, sovereign infrastructure packages, Proof of Resurrection and generational acceptance gates. Continue from the existing #56 foundation; no duplicate kernels or new production authority.
