@@ -19,8 +19,11 @@ app.use((_req, res) => {
 });
 
 // Do not expose this legacy refusal-only process beyond loopback.
-app.listen(port, '127.0.0.1', () => {
-  console.log('Legacy gateway unavailable; loopback refusal endpoint only');
+const server = app.listen(port, '127.0.0.1', () => {
+  const address = server.address();
+  if (address && typeof address !== 'string') {
+    console.log(`Legacy gateway unavailable; loopback refusal endpoint only ${address.address}:${address.port}`);
+  }
 });
 
 export default app;
