@@ -40,11 +40,11 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           mkdir "$work/one" "$work/two" "$work/consumer"
           (cd packages/circle-core && npm pack --ignore-scripts --pack-destination "$work/one" && npm pack --ignore-scripts --pack-destination "$work/two")
-          cmp "$work/one/aift-circle-core-0.2.0.tgz" "$work/two/aift-circle-core-0.2.0.tgz"
-          sha256sum "$work/one/aift-circle-core-0.2.0.tgz"
+          cmp "$work/one/aift-circle-core-0.3.0.tgz" "$work/two/aift-circle-core-0.3.0.tgz"
+          sha256sum "$work/one/aift-circle-core-0.3.0.tgz"
           cd "$work/consumer"
           printf '{"name":"circle-offline-consumer","version":"0.0.0","private":true,"type":"module"}\n' > package.json
-          npm install --offline --ignore-scripts --no-audit --no-fund "$work/one/aift-circle-core-0.2.0.tgz"
+          npm install --offline --ignore-scripts --no-audit --no-fund "$work/one/aift-circle-core-0.3.0.tgz"
           node --input-type=module <<'JS'
           import { createCircle, eventBytes } from '@aift/circle-core';
           import { generateKeyPairSync, sign, createHash } from 'node:crypto';
@@ -67,6 +67,23 @@ jobs:
           const w=encodeEnvelope({...e,signature:sign(null,eventBytes(e),k.privateKey).toString('base64url')});
           const committed=s.commit(w).state;
           if(openCircleStore('state/circle','offline',pem,{checkpoint:committed}).snapshot().revision!==1)process.exit(1);
+          JS
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+          import { createCircle, eventBytes } from '@aift/circle-core';
+          import { createProposalGate, grantBytes, proposalBytes, revokeBytes } from '@aift/circle-core/authority';
+          const h = b => createHash('sha256').update(b).digest('hex');
+          const owner=generateKeyPairSync('ed25519'), delegate=generateKeyPairSync('ed25519');
+          const pem=owner.publicKey.export({format:'pem',type:'spki'}), gate=createProposalGate('offline',pem), core=createCircle('offline',pem);
+          const id=h('grant'), event={circle:'offline',revision:1,previous:'0'.repeat(64),kind:'witness',evidence:h('fixture')};
+          const fields=['offline',id,delegate.publicKey.export({format:'der',type:'spki'}).toString('base64url'),100,200,h(eventBytes(event))];
+          const s=(bytes,k)=>sign(null,bytes,k.privateKey).toString('base64url');
+          gate.register(JSON.stringify([...fields,s(grantBytes(fields),owner)]));
+          assert.equal(gate.review(id,event,s(proposalBytes(id,event),delegate),150).status,'owner-review-required');
+          assert.throws(()=>core.apply({...event,signature:s(eventBytes(event),delegate)}));
+          gate.revoke(JSON.stringify(['offline',id,s(revokeBytes('offline',id),owner)]));
+          assert.throws(()=>gate.review(id,event,s(proposalBytes(id,event),delegate),150));
           JS
       - name: Verify clean checkout
         run: test -z "$(git status --porcelain)"
