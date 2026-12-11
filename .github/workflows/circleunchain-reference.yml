@@ -40,11 +40,11 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           mkdir "$work/one" "$work/two" "$work/consumer"
           (cd packages/circle-core && npm pack --ignore-scripts --pack-destination "$work/one" && npm pack --ignore-scripts --pack-destination "$work/two")
-          cmp "$work/one/aift-circle-core-0.1.0.tgz" "$work/two/aift-circle-core-0.1.0.tgz"
-          sha256sum "$work/one/aift-circle-core-0.1.0.tgz"
+          cmp "$work/one/aift-circle-core-0.2.0.tgz" "$work/two/aift-circle-core-0.2.0.tgz"
+          sha256sum "$work/one/aift-circle-core-0.2.0.tgz"
           cd "$work/consumer"
           printf '{"name":"circle-offline-consumer","version":"0.0.0","private":true,"type":"module"}\n' > package.json
-          npm install --offline --ignore-scripts --no-audit --no-fund "$work/one/aift-circle-core-0.1.0.tgz"
+          npm install --offline --ignore-scripts --no-audit --no-fund "$work/one/aift-circle-core-0.2.0.tgz"
           node --input-type=module <<'JS'
           import { createCircle, eventBytes } from '@aift/circle-core';
           import { generateKeyPairSync, sign, createHash } from 'node:crypto';
@@ -53,6 +53,20 @@ jobs:
           const e = {circle:'offline',revision:1,previous:'0'.repeat(64),kind:'witness',evidence:createHash('sha256').update('fixture').digest('hex')};
           c.apply({...e,signature:sign(null,eventBytes(e),k.privateKey).toString('base64url')});
           if(c.snapshot().revision!==1)process.exit(1);
+          JS
+          node --input-type=module <<'JS'
+          import { openCircleStore, encodeEnvelope } from '@aift/circle-core/store';
+          import { eventBytes } from '@aift/circle-core';
+          import { generateKeyPairSync, sign, createHash } from 'node:crypto';
+          import { mkdirSync } from 'node:fs';
+          mkdirSync('state',{mode:0o700});
+          const k=generateKeyPairSync('ed25519');
+          const pem=k.publicKey.export({type:'spki',format:'pem'});
+          const s=openCircleStore('state/circle','offline',pem,{initialize:true});
+          const e={circle:'offline',revision:1,previous:'0'.repeat(64),kind:'witness',evidence:createHash('sha256').update('public fixture').digest('hex')};
+          const w=encodeEnvelope({...e,signature:sign(null,eventBytes(e),k.privateKey).toString('base64url')});
+          const committed=s.commit(w).state;
+          if(openCircleStore('state/circle','offline',pem,{checkpoint:committed}).snapshot().revision!==1)process.exit(1);
           JS
       - name: Verify clean checkout
         run: test -z "$(git status --porcelain)"
