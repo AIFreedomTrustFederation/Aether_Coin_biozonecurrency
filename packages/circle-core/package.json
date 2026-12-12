@@ -1,18 +1,22 @@
 {
   "name": "@aift/circle-core",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Circleunchain nonmonetary signed evidence reference kernel",
   "exports": {
     ".": "./index.mjs",
     "./store": "./store.mjs",
-    "./authority": "./authority.mjs"
+    "./authority": "./authority.mjs",
+    "./authority-store": "./authority-store.mjs",
+    "./native": "./native.mjs"
   },
   "files": [
     "index.mjs",
     "store.mjs",
     "authority.mjs",
+    "authority-store.mjs",
+    "native.mjs",
     "README.md"
   ],
   "engines": {

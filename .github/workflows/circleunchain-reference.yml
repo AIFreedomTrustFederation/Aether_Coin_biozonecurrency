@@ -40,11 +40,11 @@ jobs:
           trap 'rm -rf "$work"' EXIT
           mkdir "$work/one" "$work/two" "$work/consumer"
           (cd packages/circle-core && npm pack --ignore-scripts --pack-destination "$work/one" && npm pack --ignore-scripts --pack-destination "$work/two")
-          cmp "$work/one/aift-circle-core-0.3.0.tgz" "$work/two/aift-circle-core-0.3.0.tgz"
-          sha256sum "$work/one/aift-circle-core-0.3.0.tgz"
+          cmp "$work/one/aift-circle-core-0.4.0.tgz" "$work/two/aift-circle-core-0.4.0.tgz"
+          sha256sum "$work/one/aift-circle-core-0.4.0.tgz"
           cd "$work/consumer"
           printf '{"name":"circle-offline-consumer","version":"0.0.0","private":true,"type":"module"}\n' > package.json
-          npm install --offline --ignore-scripts --no-audit --no-fund "$work/one/aift-circle-core-0.3.0.tgz"
+          npm install --offline --ignore-scripts --no-audit --no-fund "$work/one/aift-circle-core-0.4.0.tgz"
           node --input-type=module <<'JS'
           import { createCircle, eventBytes } from '@aift/circle-core';
           import { generateKeyPairSync, sign, createHash } from 'node:crypto';
@@ -84,6 +84,32 @@ jobs:
           assert.throws(()=>core.apply({...event,signature:s(eventBytes(event),delegate)}));
           gate.revoke(JSON.stringify(['offline',id,s(revokeBytes('offline',id),owner)]));
           assert.throws(()=>gate.review(id,event,s(proposalBytes(id,event),delegate),150));
+          JS
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { mkdirSync } from 'node:fs';
+          import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+          import { eventBytes } from '@aift/circle-core';
+          import { grantBytes, revokeBytes, proposalBytes } from '@aift/circle-core/authority';
+          import { openAuthorityStore } from '@aift/circle-core/authority-store';
+          import { createNativeDispatcher } from '@aift/circle-core/native';
+          mkdirSync('authority',{mode:0o700});
+          const h=x=>createHash('sha256').update(x).digest('hex');
+          const owner=generateKeyPairSync('ed25519'), delegate=generateKeyPairSync('ed25519');
+          const pem=owner.publicKey.export({type:'spki',format:'pem'});
+          const id=h('grant'), e={circle:'offline',revision:1,previous:'0'.repeat(64),kind:'witness',evidence:h('public')};
+          const fields=['offline',id,delegate.publicKey.export({type:'spki',format:'der'}).toString('base64url'),100,200,h(eventBytes(e))];
+          const sig=(b,k)=>sign(null,b,k.privateKey).toString('base64url');
+          const command=(...a)=>JSON.stringify(['aift.circle.native.v1',...a]);
+          const a=openAuthorityStore('authority/store','offline',pem,{initialize:true});
+          const d=createNativeDispatcher(a,()=>150);
+          d.dispatch(command('Consent','grant',JSON.stringify([...fields,sig(grantBytes(fields),owner)])));
+          const review=command('Witness','review',id,['offline',1,e.previous,e.kind,e.evidence],sig(proposalBytes(id,e),delegate));
+          assert.equal(d.dispatch(review).status,'owner-review-required');
+          const anchor=d.dispatch(command('Consent','revoke',JSON.stringify(['offline',id,sig(revokeBytes('offline',id),owner)]))).checkpoint;
+          const reopened=createNativeDispatcher(openAuthorityStore('authority/store','offline',pem,{checkpoint:anchor}),()=>150);
+          assert.throws(()=>reopened.dispatch(review),/NO_ACTIVE_GRANT/);
+          assert.throws(()=>reopened.dispatch(command('Generation','issue')),/NATIVE_UNAVAILABLE/);
           JS
       - name: Verify clean checkout
         run: test -z "$(git status --porcelain)"
