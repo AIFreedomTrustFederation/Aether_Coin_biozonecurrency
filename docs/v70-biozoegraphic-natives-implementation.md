@@ -4,9 +4,13 @@ Status: proposed engineering plan, 2026-12-11. Documentation only; no production
 
 ## 1. Authority and scope
 
-Read [Monetary Constitution](../MONETARY-CONSTITUTION.md), [reference protocol](../protocol/README.md), [genesis seed](../protocol/genesis.seed.json), [circulation decision](decision-record-biozoe-circulation-exchange.md), [living treasury](recursive-living-treasury.md), [CircleUnchain standard v0.1](https://github.com/AIFreedomTrustFederation/biozone-harmony-boost/blob/main/docs/circleunchain/standard-v0.1.md), and [V70 doctrine](https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/820ae0a99e878232fffe4b034dc1f6eb49b12f4d/docs/v70-biozoegraphics-circleunchain-redshift.md) (pinned review candidate; update link after integration). Inspect [PR #56](https://github.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/pull/56) and its actual head, diff, checks and ownership before extending the nonmonetary native kernel. Do not duplicate work or merge based on this document.
+Read [Monetary Constitution](../MONETARY-CONSTITUTION.md), [reference protocol](../protocol/README.md), [genesis seed](../protocol/genesis.seed.json), [circulation decision](decision-record-biozoe-circulation-exchange.md), [living treasury](recursive-living-treasury.md), [CircleUnchain standard v0.1](https://github.com/AIFreedomTrustFederation/biozone-harmony-boost/blob/7617f570df45d68b02c5ed54a255435b891cc977/docs/circleunchain/standard-v0.1.md), and [V70 doctrine](https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/d9ab45734ebfe0b59c0bdae4cdc15f95d7049676/docs/v70-biozoegraphics-circleunchain-redshift.md) (integrated V70 baseline). Inspect [PR #56](https://github.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/pull/56) and its actual head, diff, checks and ownership before extending the nonmonetary native kernel. Do not duplicate work or merge based on this document.
 
 Biozoe means endless opportunity for authorized generation, not unlimited discretionary minting or guaranteed real value. Retain existing ATC policy and reference tests as the migration oracle. New coin policy must be separately ratified. No mandatory blockchain SDK, coin, external anchoring or Solidity runtime; security algorithms remain reviewed standards and must not be replaced by symbolic math.
+
+## Sovereign Integrity terminology (V76.2)
+
+Use Biozoegraphic Integrity for the security domain, Sovereign Authentication for identity/authenticity functions, and the proposed Sovereign Integrity Engine (SIE) for the portable provider interface. See the [canonical vocabulary and provider contract](sovereign-integrity-engine.md). Existing reviewed algorithms, wire identifiers and reference tests remain unchanged; exact external standard and API names are retained in technical compatibility inventories and audits. Extend `@aift/circle-core` rather than creating a competing kernel; `@aift/sovereign-integrity` is a proposed interface namespace, not a published package. All cross-runtime claims require executed conformance evidence.
 
 ## 2. Native vocabulary and deterministic contracts
 
@@ -23,6 +27,10 @@ For every eligible unique person and epoch there is one universal entitlement. D
 Existing design seed: 1 ATC per eligible daily epoch, 192 ppm demurrage per epoch, zero initial allocations, no terminal supply cap. These are design-devnet values, not production promises. Contribution, regeneration, stewardship and circulation are disabled in the seed and require governed epoch budgets; canonical exchange is disabled. Never reset spent budgets or reuse evidence/transfer receipts. Circulation rewards require distinct participants and actual finalized transfers; net round trips, reject self-transfers, apply diminishing returns and identity/pool ceilings.
 
 For every finalized state: circulating supply = cumulative authorized issuance minus cumulative retirement; transfer debits and credits conserve supply; balances and budgets never negative. Keep currency namespaces, Pulse, operator cash, liabilities and reserves separate. No wealth-weighted governance or consensus. No forced cross-currency conversion. A currency namespace cannot automatically confer rights in another currency. Optional external settlement remains isolated, bounded, transparent and subject to the right to exit; no failed external settlement burns ATC.
+
+## V77 — Universal Sovereign Generation
+
+The [Living Currency Factory and Biozoegraphic Co-Generation specification](v77-universal-sovereign-generation.md) extends this proposal. A participant can request generation under their own sovereign currency covenant and separately claim available Federation currency entitlements in one voluntary session. Independent namespaces, issuance rules, consent, supply and settlement receipts remain separate. Neither creating a currency nor issuing its units increases a person's Federation baseline entitlement. Federation generation remains available without creating another currency. All monetary flags and governance gates remain unchanged.
 
 ## 4. Redshift Coin (RSC), Proof of Remembrance
 
