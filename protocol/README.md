@@ -142,6 +142,10 @@ The verifier protects static constitutional invariants. The tests protect determ
 
 See the [Sovereign Integrity Engine vocabulary and provider contract](../docs/sovereign-integrity-engine.md). This is a proposed portable security interface, not a new algorithm, runtime capability, monetary authorization or published package. The existing monetary reference and native foundation remain authoritative for their respective tested behavior.
 
+## V77 Universal Sovereign Generation
+
+See the [Living Currency Factory and Co-Generation proposal](../docs/v77-universal-sovereign-generation.md). This proposal coordinates separately authorized sovereign currency and Federation generation requests without changing the ATC constitution, reference implementation or disabled flags. No live factory, issuance or package release is claimed.
+
 ## V70 native architecture proposal
 
 See [V70 Biozoegraphic Natives and Redshift implementation specification](../docs/v70-biozoegraphic-natives-implementation.md) for the native migration, universal generation, durable multi-node settlement, sovereign packages, Proof of Remembrance and integration acceptance gates. Preserve the current monetary reference and disabled production flags until parity and approvals are proven. Extend native foundation PR #56 rather than duplicate it.
