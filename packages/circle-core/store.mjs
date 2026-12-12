@@ -82,6 +82,10 @@ export function openCircleStore(file, circle, ownerPem, { initialize = false, ch
       return { core, events: record[3] };
     } finally { closeSync(fd); }
   }
+  function syncDirectory() {
+    const dfd = openSync(parent, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    try { fsyncSync(dfd); } finally { closeSync(dfd); }
+  }
   function persist(events) {
     const text = serialize(events);
     requireRule(Buffer.byteLength(text) <= MAX_STORE, 'STORE_SIZE');
@@ -93,8 +97,7 @@ export function openCircleStore(file, circle, ownerPem, { initialize = false, ch
       try { writeFileSync(fd, text, 'utf8'); fsyncSync(fd); } finally { closeSync(fd); }
       renameSync(temp, path);
       created = false;
-      const dfd = openSync(parent, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
-      try { fsyncSync(dfd); } finally { closeSync(dfd); }
+      syncDirectory();
     } finally { if (created) unlinkSync(temp); }
   }
   locked(() => {
@@ -115,6 +118,9 @@ export function openCircleStore(file, circle, ownerPem, { initialize = false, ch
       const { core, events } = read();
       const result = core.apply(event);
       if (!result.duplicate) persist([...events, wire]);
+      // A prior rename may have landed before a failed directory durability barrier.
+      // Retry that barrier under the writer lock before acknowledging the receipt.
+      else syncDirectory();
       return result;
     }),
   });

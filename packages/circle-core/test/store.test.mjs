@@ -92,3 +92,47 @@ test('mutating the caller PEM buffer cannot replace the pinned store owner', t =
   assert.equal(a.commit(make(state)).state.revision, 1);
   assert.equal(openCircleStore(file, 'research', pem).snapshot().revision, 1);
 });
+
+test('duplicate recovery must complete the directory durability barrier', t => {
+  const { file, pem, open, make } = fixture(t);
+  const a = open({ initialize: true }), wire = make(a.snapshot());
+  // Isolate builtin fault injection to a child; no production fault hook.
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    import { openCircleStore } from ${JSON.stringify(new URL('../store.mjs', import.meta.url).href)};
+    const [file, pem, wire] = process.argv.slice(1);
+    const s = openCircleStore(file, 'research', pem);
+    const realSync = fs.fsyncSync;
+    let attempts = 0, fail = true;
+    fs.fsyncSync = fd => {
+      if (fs.fstatSync(fd).isDirectory()) {
+        attempts++;
+        if (fail) throw Object.assign(new Error('injected directory sync failure'), { code: 'EIO' });
+      }
+      return realSync(fd);
+    };
+    syncBuiltinESMExports();
+    try {
+      assert.throws(() => s.commit(wire), /injected directory sync failure/);
+      assert.equal(attempts, 1);
+      assert.equal(s.snapshot().revision, 1);
+      const bytes = fs.readFileSync(file);
+      const reopened = openCircleStore(file, 'research', pem);
+      assert.throws(() => reopened.commit(wire), /injected directory sync failure/);
+      assert.equal(attempts, 2);
+      assert.deepEqual(fs.readFileSync(file), bytes);
+      fail = false;
+      const recovered = reopened.commit(wire);
+      assert.equal(recovered.duplicate, true);
+      assert.equal(recovered.state.revision, 1);
+      assert.equal(attempts, 3);
+      assert.deepEqual(fs.readFileSync(file), bytes);
+    } finally {
+      fs.fsyncSync = realSync;
+      syncBuiltinESMExports();
+    }
+  `, file, pem, wire], { encoding: 'utf8', timeout: 10000 });
+  assert.equal(child.status, 0, child.stderr || child.error?.message);
+});
