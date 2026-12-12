@@ -210,7 +210,8 @@ test('legacy LLM credential router refuses requests before session, storage or p
   assert.equal(body.code, 'LLM_CREDENTIALS_UNAVAILABLE');
   assert.equal(headers['Cache-Control'], 'no-store');
   const source = read('server/routes/llm-api-routes.ts');
-  assert.match(source, /llmApiRouter\.use\(legacyLlmCredentialsUnavailable\)/);
+  assert.match(source, /llmApiRouter\.all\(\[/);
+  assert.match(source, /\], legacyLlmCredentialsUnavailable\)/);
   assert.doesNotMatch(source + read('server/routes/llm-credentials-unavailable.ts'), /llmApiService|StorageWrapper|directAdminAuth|bcrypt|session\.|llmApiRouter\.(post|get|patch|delete)/);
 });
 

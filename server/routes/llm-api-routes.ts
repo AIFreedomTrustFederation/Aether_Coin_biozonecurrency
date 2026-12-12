@@ -7,5 +7,11 @@ import { legacyLlmCredentialsUnavailable } from './llm-credentials-unavailable';
 // revocation and credential migration have been independently verified.
 
 const llmApiRouter = Router();
-llmApiRouter.use(legacyLlmCredentialsUnavailable);
+// Refuse every method on the former credential endpoints, not unrelated paths.
+llmApiRouter.all([
+  '/keys', '/admin/keys', '/keys/:id/revoke',
+  '/admin/keys/:id/access-level', '/admin/keys/:id/usage-limit',
+  '/keys/:id/usage', '/keys/:id/connections',
+  '/admin/direct-key-generation', '/keys/:keyId/connections/:connectionId'
+], legacyLlmCredentialsUnavailable);
 export default llmApiRouter;

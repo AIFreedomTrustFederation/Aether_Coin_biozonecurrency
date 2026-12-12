@@ -7,4 +7,4 @@ function vaultUnavailable(): never {
 export const storeApiKey = async (_userId: number, _service: string, _apiKey: string): Promise<{ keyId: string; isSuccess: boolean }> => vaultUnavailable();
 export const retrieveApiKey = async (_userId: number, _keyId: string): Promise<{ apiKey: string; isSuccess: boolean }> => vaultUnavailable();
 export const deleteApiKey = async (_userId: number, _keyId: string): Promise<boolean> => vaultUnavailable();
-export const listApiKeysForUser = async (_userId: number): Promise<never[]> => vaultUnavailable();
+export const listApiKeysForUser = async (_userId: number): Promise<{ keyId: string }[]> => vaultUnavailable();

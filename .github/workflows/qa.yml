@@ -108,6 +108,10 @@
           "run": "node --experimental-strip-types --test tests/legacy-gateway-runtime.test.mjs"
         },
         {
+          "name": "Exercise actual legacy route contracts",
+          "run": "node --import tsx --test tests/legacy-route-contract.test.mjs"
+        },
+        {
           "name": "Verify clean checkout",
           "run": "test -z \"$(git status --porcelain)\""
         }
