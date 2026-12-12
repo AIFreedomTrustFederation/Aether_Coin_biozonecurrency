@@ -62,6 +62,22 @@ AetherCoin owns canonical Federation monetary policy and the initial factory con
 
 Preserve all existing ATC reference tests and disabled monetary/exchange flags. Production, package publication, real currency issuance, exchange and custody remain separately authorized. Record exact source, test commands, results and limitations on Federation ledger #82; no simulated execution claimed as live.
 
+## V77.1 — Executed research manifest profile
+
+The isolated [reference validator and synthetic vectors](research/currency-factory-v77-1.mjs) implement a bounded, canonical 18-field JSON tuple, research-only namespace, network-scoped currency identifier, explicit local collision check, precision and integer supply cap validation, six nonzero policy digest placeholders, fixed revision 1, RESEARCH activation and NONE backing. It returns a validation result only: no registry mutation, owner/eligibility verification, covenant execution, monetary effects, or external service.
+
+Field order: profile, network, namespace, currency ID, display name, symbol, owning circle, decimal precision, terminal cap in integer base units (string or null), governance digest, issuance digest, retirement digest, consent digest, interoperability digest, remedy digest, policy revision, activation, backing. This deliberately restricted ASCII research profile is not the final portable production schema; supplied digest strings are not proof of valid policy. The caller's local registry snapshot is neither authoritative nor complete. Reserved-name checks are illustrative, not comprehensive impersonation protection. No global namespace reservation or identity binding is asserted.
+
+Run from repository root with Node.js 22:
+
+```sh
+node --input-type=module -e 'import {runManifestVectors} from "./docs/research/currency-factory-v77-1.mjs"; const results=runManifestVectors(); console.log(JSON.stringify(results,null,2)); if(results.some(x=>!x.passed)) process.exit(1)'
+```
+
+Author-side execution: Node.js v22.16.0, 40/40 synthetic tests passed, 0 failures. An initial sparse registry input incorrectly passed; the corrected validator materializes the bounded input before checking it and adds a regression. Exact locally tested source matched the GitHub blob `712228c68add214d9f80534ee3511800357007df` (SHA-256 `e6acc1c6076e9c9355c5290edd86f720770c5de6a96e28a271a75b6803c929c0`) at commit `6901a7aec2ed20112818dbe373a3288254a2a0da`. Earlier 35/35 vectors passed in a separate JS execution environment, before the repair.
+
+This is partial Gate A evidence. Independent review, actual browser/workerd/Go/device conformance, authoritative namespace reservation, consent and policy verification, full manifest semantics and integration with accepted #56 remain outstanding. Do not import this research file into any production application or expose it as an issuance endpoint.
+
 ## Sources
 
 - [Integrated V70 engineering](https://github.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/blob/05360c400ecf908f62a59707bc4701a11a037506/docs/v70-biozoegraphic-natives-implementation.md)
