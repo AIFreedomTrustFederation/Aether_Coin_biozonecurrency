@@ -137,3 +137,7 @@ npm run protocol:simulate
 ```
 
 The verifier protects static constitutional invariants. The tests protect deterministic executable invariants. The simulator explores economic behavior under explicit assumptions. None of them is a formal security, financial, reserve, or legal audit.
+
+## V70 native architecture proposal
+
+See [V70 Biozoegraphic Natives and Redshift implementation specification](../docs/v70-biozoegraphic-natives-implementation.md) for the native migration, universal generation, durable multi-node settlement, sovereign packages, Proof of Remembrance and integration acceptance gates. Preserve the current monetary reference and disabled production flags until parity and approvals are proven. Extend native foundation PR #56 rather than duplicate it.
