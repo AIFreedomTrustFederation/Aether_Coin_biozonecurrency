@@ -1,5 +1,5 @@
-// Standalone source runtime under the root lock, not acceptance of the separate
-// api-gateway dependency tree, compilation, blockchain router or deployment.
+// Exercise the actual standalone refusal process, either source/root-lock or
+// compiled/isolated-lock. Neither profile accepts the separate registry router.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -17,10 +17,10 @@ test('standalone legacy gateway refuses synthetic requests without forwarding', 
   await once(upstream, 'listening');
   t.after(() => new Promise(resolve => upstream.close(resolve)));
   const upstreamUrl = 'http://127.0.0.1:' + upstream.address().port;
-  const child = spawn(process.execPath, [
-    '--experimental-strip-types',
-    fileURLToPath(new URL('../api-gateway/src/index.ts', import.meta.url)),
-  ], {
+  const args = process.env.AIFT_GATEWAY_COMPILED === '1'
+    ? [fileURLToPath(new URL('../api-gateway/dist/index.js', import.meta.url))]
+    : ['--experimental-strip-types', fileURLToPath(new URL('../api-gateway/src/index.ts', import.meta.url))];
+  const child = spawn(process.execPath, args, {
     env: {
       API_GATEWAY_PORT: '0',
       BACKEND_URL: upstreamUrl,

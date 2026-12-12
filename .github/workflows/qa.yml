@@ -71,6 +71,10 @@
           "run": "npm --prefix api-gateway run build"
         },
         {
+          "name": "Exercise compiled standalone refusal with isolated lock",
+          "run": "AIFT_GATEWAY_COMPILED=1 node --test tests/legacy-gateway-runtime.test.mjs"
+        },
+        {
           "name": "Audit gateway dependency tree",
           "if": "always()",
           "run": "npm audit --prefix api-gateway --audit-level=high"
