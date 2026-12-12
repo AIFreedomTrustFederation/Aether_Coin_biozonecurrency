@@ -23,7 +23,7 @@ export function validateManifest(wire, knownIds) {
   if (!Number.isSafeInteger(precision) || precision < 0 || precision > 18 || (cap !== null && (typeof cap !== "string" || !/^(0|[1-9][0-9]{0,38})$/.test(cap)))) return deny("MANIFEST_DENOMINATION");
   if (![governance, issuance, retirement, consent, interoperability, remedy].every(digestOk) || !Number.isSafeInteger(revision) || revision !== 1) return deny("MANIFEST_POLICY");
   if (activation !== "RESEARCH" || backing !== "NONE") return deny("MANIFEST_EFFECT");
-  if (!Array.isArray(knownIds) || knownIds.length > 1024 || !knownIds.every(idOk) || new Set(knownIds).size !== knownIds.length) return deny("MANIFEST_REGISTRY");
+  if (!Array.isArray(knownIds) || knownIds.length > 1024 || !Array.from(knownIds).every(idOk) || new Set(knownIds).size !== knownIds.length) return deny("MANIFEST_REGISTRY");
   if (knownIds.includes(id)) return deny("MANIFEST_COLLISION");
   return Object.freeze({ status: "validated-research", code: "MANIFEST_OK", currencyId: id, policyRevision: revision, monetaryEffects: false, registryEffects: false, authorityVerified: false });
 }
@@ -40,6 +40,9 @@ export function runManifestVectors() {
     ["collision",wire,["research:orchard"],"MANIFEST_COLLISION"],
     ["duplicate registry input",wire,["research:other","research:other"],"MANIFEST_REGISTRY"],
     ["missing registry",wire,undefined,"MANIFEST_REGISTRY"],
+    ["sparse registry",wire,Array(1),"MANIFEST_REGISTRY"],
+    ["registry bound",wire,Array.from({length:1025},(_,i)=>"research:entry-"+i),"MANIFEST_REGISTRY"],
+    ["same namespace different research network",wire,["research-other:orchard"],"MANIFEST_OK"],
     ["malformed registry",wire,["other"],"MANIFEST_REGISTRY"],
     ["nonresearch registry",wire,["main:other"],"MANIFEST_REGISTRY"],
     ["malformed JSON","[",[],"MANIFEST_WIRE"],
@@ -58,6 +61,8 @@ export function runManifestVectors() {
     ["reserved symbol",alter(5,"ATC"),[],"MANIFEST_RESERVED"],
     ["reserved display name",alter(4,"Aether Coin"),[],"MANIFEST_RESERVED"],
     ["invalid symbol",alter(5,"orc"),[],"MANIFEST_DISPLAY"],
+    ["zero precision",alter(7,0),[],"MANIFEST_OK"],
+    ["maximum precision",alter(7,18),[],"MANIFEST_OK"],
     ["fractional precision",alter(7,1.5),[],"MANIFEST_DENOMINATION"],
     ["precision overflow",alter(7,19),[],"MANIFEST_DENOMINATION"],
     ["negative supply cap",alter(8,"-1"),[],"MANIFEST_DENOMINATION"],
