@@ -28,6 +28,10 @@ Existing design seed: 1 ATC per eligible daily epoch, 192 ppm demurrage per epoc
 
 For every finalized state: circulating supply = cumulative authorized issuance minus cumulative retirement; transfer debits and credits conserve supply; balances and budgets never negative. Keep currency namespaces, Pulse, operator cash, liabilities and reserves separate. No wealth-weighted governance or consensus. No forced cross-currency conversion. A currency namespace cannot automatically confer rights in another currency. Optional external settlement remains isolated, bounded, transparent and subject to the right to exit; no failed external settlement burns ATC.
 
+## V77 — Universal Sovereign Generation
+
+The [Living Currency Factory and Biozoegraphic Co-Generation specification](v77-universal-sovereign-generation.md) extends this proposal. A participant can request generation under their own sovereign currency covenant and separately claim available Federation currency entitlements in one voluntary session. Independent namespaces, issuance rules, consent, supply and settlement receipts remain separate. Neither creating a currency nor issuing its units increases a person's Federation baseline entitlement. Federation generation remains available without creating another currency. All monetary flags and governance gates remain unchanged.
+
 ## 4. Redshift Coin (RSC), Proof of Remembrance
 
 Proposed additional currency for the Past, remembrance, ancestral/civilizational inheritance and restoration. Distinguish the Present/Greenshift (production, care, regeneration), Future/Blueshift (creation and research), Blackshift (origin), Orangeshift (imagination and creation), Yellowshift (communication), Purpleshift (integration), Whiteshift (wholeness). Orangeshift and Yellowshift do not propose separate currencies. Mysterion Cortex remains the Blueshift knowledge experience. These are conceptual profiles, not eligibility scores. Redshift does not replace ATC, Biozoe Coin, FractalCoin, ICON or SING.
