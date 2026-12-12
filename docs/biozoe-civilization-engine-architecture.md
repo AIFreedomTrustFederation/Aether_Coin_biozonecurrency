@@ -1,12 +1,14 @@
 # V∞ — Biozoe Civilization Engine: executable architecture and acceptance program
 
-Status: proposed architecture, 2026-12-11. V∞ is an aspiration, not a release number. Documentation only. No production issuance, registry publication, custody, monetary amendment or new runtime capability is claimed. Read [V70 implementation](v70-biozoegraphic-natives-implementation.md), [Monetary Constitution](../MONETARY-CONSTITUTION.md), [reference protocol](../protocol/README.md), [living treasury](recursive-living-treasury.md), and [V∞ doctrine](https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/docs/v70-biozoegraphic-natives-redshift/docs/biozoe-civilization-engine.md).
+Status: proposed architecture, 2026-12-11. V∞ is an aspiration, not a release number. Documentation only. No production issuance, registry publication, custody, monetary amendment or new runtime capability is claimed. Read [V70 implementation](v70-biozoegraphic-natives-implementation.md), [Monetary Constitution](../MONETARY-CONSTITUTION.md), [reference protocol](../protocol/README.md), [living treasury](recursive-living-treasury.md), and [V∞ doctrine](https://github.com/AIFreedomTrustFederation/AI-Freedom-Trust/blob/820ae0a99e878232fffe4b034dc1f6eb49b12f4d/docs/biozoe-civilization-engine.md).
+
+The eight-phase experience mapping follows the pinned V70 doctrine, including Orangeshift (creation) and Yellowshift (communications) without additional currencies. Mysterion Cortex remains Blueshift; integrated runtime experiences remain Purpleshift. Symbolic phase assignments confer no authority.
 
 ## 1. Existing foundation and first delivery
 
 Inspect [native foundation PR #56](https://github.com/AIFreedomTrustFederation/Aether_Coin_biozonecurrency/pull/56), observed open/draft at head 0f137f9190405344a3da24801debbb5b1d82427a when writing. Its reference profile already includes owner-signed evidence, local persistence and scoped proposal authority. It is not multi-operator finality or monetary authority. The existing deterministic ATC reference implements identity registration, universal claims, budgets, transfer, circulation rewards, demurrage and supply invariants. Reuse it as an oracle; do not duplicate or retire before parity. Claim work in the existing Federation ledger, recheck current head and checks before changes, and keep all production flags off.
 
-The first implementation increment should be a versioned native instruction dispatcher over nonmonetary operations, persistent consent/revocation and exact-event authorization. Reuse @aift/circle-core and its tests; add restart, stale policy, duplicate, forged, revoked and cross-circle authorization negative cases. No financial writes in this increment.
+After #56 independent acceptance and protected integration, the first implementation increment should be a versioned native instruction dispatcher over nonmonetary operations, persistent consent/revocation and exact-event authorization. Reuse @aift/circle-core and its tests; add restart, stale policy, duplicate, forged, revoked and cross-circle authorization negative cases. No financial writes in this increment.
 
 ## 2. BiozoeScript and BiozoeVM
 
