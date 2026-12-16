@@ -6,9 +6,10 @@
   "scripts": {
     "test": "npm run qa:local",
     "lint": "npm run verify:structure",
-    "qa:local": "npm run verify:structure && npm run verify:federation && npm run protocol:verify && npm run protocol:test && node --test tests/pre-commit-hook.test.mjs tests/sync-and-deploy.test.mjs tests/terminology.test.mjs && npm run test:security && npm run security:api-keys -- --tracked",
+    "qa:local": "npm run verify:structure && npm run verify:federation && npm run protocol:verify && npm run protocol:test && npm run treasury:test && node --test tests/pre-commit-hook.test.mjs tests/sync-and-deploy.test.mjs tests/terminology.test.mjs && npm run test:security && npm run security:api-keys -- --tracked",
     "verify:structure": "node scripts/aether-verify-structure.mjs",
     "protocol:test": "node --test protocol/reference/*.test.mjs",
+    "treasury:test": "node --test treasury/*.test.mjs",
     "protocol:verify": "node scripts/verify-biozoe-protocol.mjs",
     "protocol:simulate": "node protocol/simulation/biozoe-sim.mjs",
     "verify:federation": "node scripts/verify-federation-contracts.mjs",
