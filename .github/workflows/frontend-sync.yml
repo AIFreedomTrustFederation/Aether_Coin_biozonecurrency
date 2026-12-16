@@ -32,13 +32,13 @@ jobs:
 
       - name: Checkout source repository
         if: steps.token-check.outputs.configured == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           path: source-repo
           
       - name: Checkout target repository
         if: steps.token-check.outputs.configured == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: AIFreedomTrustFederation/biozone-harmony-boost
           path: target-repo
@@ -46,7 +46,7 @@ jobs:
           
       - name: Set up Node.js
         if: steps.token-check.outputs.configured == 'true'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           
@@ -96,7 +96,7 @@ jobs:
           
       - name: Notify on success
         if: success() && steps.token-check.outputs.configured == 'true'
-        uses: rtCamp/action-slack-notify@v2
+        uses: rtCamp/action-slack-notify@06cc13f74fa8d4d2296c09455d91e9453e4025f4 # v2.4.1
         env:
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
           SLACK_CHANNEL: deployments
@@ -107,7 +107,7 @@ jobs:
           
       - name: Notify on failure
         if: failure() && steps.token-check.outputs.configured == 'true'
-        uses: rtCamp/action-slack-notify@v2
+        uses: rtCamp/action-slack-notify@06cc13f74fa8d4d2296c09455d91e9453e4025f4 # v2.4.1
         env:
           SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
           SLACK_CHANNEL: deployments

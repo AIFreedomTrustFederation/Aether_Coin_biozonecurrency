@@ -3,21 +3,109 @@
   "name": "Aether_Coin_biozonecurrency",
   "layer": "economy",
   "role": "economic layer, DynastyLink, AetherCoin, and biozoecurrency systems",
-  "workspacePath": "/data/data/com.termux/files/home/AIFT/Aether_Coin_biozonecurrency",
+  "workspacePath": "${AIFT_WORKSPACE}/Aether_Coin_biozonecurrency",
   "federation": {
     "workspace": "AIFT",
-    "controlPlane": "/data/data/com.termux/files/home/AIFT/aift-os.sh",
-    "manifest": "/data/data/com.termux/files/home/AIFT/manifests/workspace.json"
+    "controlPlane": "${AIFT_WORKSPACE}/aift-os.sh",
+    "manifest": "${AIFT_WORKSPACE}/manifests/workspace.json",
+    "workspaceDefault": "$HOME/AIFT"
   },
   "commands": {
     "status": "git status --short",
     "pull": "git pull --ff-only",
-    "verify": "npm run lint --if-present && npm run typecheck --if-present && npm run test --if-present && npm run build --if-present"
+    "verify": "npm run lint && npm test && npm run build"
   },
   "standards": {
     "localFirst": true,
     "inspectable": true,
     "sovereignByDefault": true,
     "aiBehindProviderInterfaces": true
+  },
+  "module": {
+    "id": "federation:module:aift.economy",
+    "kind": "economic-protocol",
+    "revision": {
+      "binding": "exact-git-head",
+      "recordedBy": "AIFT-OS registry observed_head; acceptance receipts name the exact head they tested"
+    },
+    "provides": [
+      "federation:capability:aift.economy.protocol.reference",
+      "federation:capability:aift.economy.wallet.frontend"
+    ],
+    "requires": [],
+    "dependencies": {
+      "native": [],
+      "external": [
+        {
+          "name": "npm registry",
+          "kind": "package-registry",
+          "purpose": "dependency install (lockfile pinned)",
+          "required": true
+        },
+        {
+          "name": "GitHub Actions",
+          "kind": "ci",
+          "purpose": "hosted verification; the same gates run locally",
+          "required": false
+        }
+      ]
+    },
+    "lifecycle": {
+      "install": "npm ci",
+      "lint": "npm run lint",
+      "test": "npm test",
+      "build": "npm run build",
+      "verify": "npm run lint && npm test && npm run build"
+    },
+    "resources": {
+      "runtimes": [
+        {
+          "name": "node",
+          "version": ">=22"
+        }
+      ],
+      "network": "install-only",
+      "secrets": [
+        "DEPLOY_KNOWN_HOSTS",
+        "DEPLOY_SSH_HOST",
+        "DEPLOY_SSH_PORT",
+        "DEPLOY_SSH_USER",
+        "FRONTEND_SYNC_TOKEN",
+        "REPLIT_REPO_URL",
+        "SLACK_WEBHOOK",
+        "SSH_PRIVATE_KEY"
+      ],
+      "permissions": [
+        "production deploy only through the protected `production` environment in deploy.yml"
+      ]
+    },
+    "offline": {
+      "operable": "full",
+      "detail": "Protocol reference, simulation and wallet build are local after install; deployment is a separate gated workflow."
+    },
+    "recovery": {
+      "source": "Re-clone the default branch from GitHub or any federation git mirror; all source is in git.",
+      "verifyAfterRestore": "lifecycle.verify"
+    },
+    "acceptance": {
+      "gates": [
+        {
+          "id": "verify",
+          "command": "lifecycle.verify",
+          "kind": "executable"
+        }
+      ],
+      "ledger": "AIFT-OS:registry/acceptance-baseline.json",
+      "classification": [
+        "verified",
+        "partial",
+        "failed",
+        "unverified"
+      ]
+    },
+    "visibility": "public",
+    "authority": {
+      "monetaryActivation": false
+    }
   }
 }
