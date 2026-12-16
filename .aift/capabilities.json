@@ -1,6 +1,6 @@
 {
   "repo": "Aether_Coin_biozonecurrency",
-  "path": "/data/data/com.termux/files/home/AIFT/Aether_Coin_biozonecurrency",
+  "path": "${AIFT_WORKSPACE}/Aether_Coin_biozonecurrency",
   "capabilities": [
     {
       "name": "status",
