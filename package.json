@@ -88,7 +88,7 @@
     "@web3-storage/w3up-client": "^17.2.0",
     "autoevals": "0.4.1",
     "bcryptjs": "^3.0.2",
-    "braintrust": "3.43.0",
+    "braintrust": "4.2.0",
     "browserify-buffer": "^1.1.2",
     "browserify-zlib": "^0.2.0",
     "buffer": "^6.0.3",
