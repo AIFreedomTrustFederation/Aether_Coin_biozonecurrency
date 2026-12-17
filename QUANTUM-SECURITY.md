@@ -1,197 +1,31 @@
-# Quantum Security Features
+# Cryptographic capability status
 
-This document outlines the quantum security features implemented in the Aetherion Wallet application to protect against quantum computing attacks.
+The legacy post-quantum interfaces are unavailable. Earlier simulated key generation, encryption, signature verification and placeholder bearer authentication are removed from the affected core modules. They must not be used to establish trust.
 
-## Overview
+- Standard SHA-512 hashing and the existing scrypt password migration implementation remain standard cryptography, not evidence of post-quantum authentication.
+- Legacy algorithm identifiers remain for compatibility and return explicit unavailable errors (or false for verification).
+- No legacy simulated key, signature or token can be trusted or migrated as an authenticated credential.
+- Public quantum-security routes report unavailable and refuse former security operations. Unknown paths fall through; legacy AI and monitoring namespaces are explicitly contained pending authorization and service-impact review.
+- Before reactivation, integrate a maintained, independently reviewed implementation of ML-KEM (FIPS 203), ML-DSA (FIPS 204) or SLH-DSA (FIPS 205) as applicable; verify the actual runtime, known-answer vectors, invalid signatures, altered ciphertext, key lifecycle, application authorization, migration and rollback.
+- Do not claim quantum-proof security, infer negotiated TLS from provider support, or invent hybrid schemes.
+- Audit remaining wallet, vault, payment, validator, client UI and historical documentation independently before authorizing related functionality. This change does not establish production deployment or incident containment.
 
-Quantum computers pose a significant threat to traditional cryptographic algorithms like RSA and ECC, which are widely used in blockchain and financial applications. Our application implements post-quantum cryptographic algorithms that are resistant to attacks from both classical and quantum computers.
+Test-only fixtures may exercise real security logic, but no production code may simulate success, balances, payments, authorization, verification, keys or signatures.
 
-## Post-Quantum Cryptography Algorithms
+## Legacy payment and vault boundaries
 
-### Key Encapsulation Mechanisms (KEMs)
+Legacy quantum-labeled payment routes and service methods refuse operations before contacting payment providers or recording a payment. Other approved payment pathways are not changed.
 
-- **Kyber**: A lattice-based KEM selected by NIST for standardization
-  - Used for secure key exchange and encryption
-  - Available in multiple security levels (Kyber-512, Kyber-768, Kyber-1024)
+The legacy vault generated a different random encryption key during retrieval than during storage. Vault operations are disabled pending a separately approved migration using genuine secret-managed authenticated encryption. Existing files are preserved; recovery is not assumed. Inventory affected credentials privately, rotate at the provider where necessary, and enroll them into an independently verified vault. Do not erase existing ciphertext or metadata without authorized retention/deletion procedures.
 
-### Digital Signature Algorithms
+## Legacy LLM credential management containment
 
-- **Dilithium**: A lattice-based signature scheme selected by NIST for standardization
-  - Used for digital signatures and authentication
-  - Available in multiple security levels (Dilithium-2, Dilithium-3, Dilithium-5)
+The existing server mounts `/api/llm` in `server/routes.ts`. For every method on former credential endpoint paths that reach the legacy router, it returns HTTP 503 with no-store. Earlier security middleware may reject requests first (for example, HTTP 403); unknown LLM paths fall through to the API 404 handler. This removes its alternate administrator authentication path and unsafe credential response paths, and avoids relying on incompatible service contracts. The candidate does not change stored credentials or sessions, and does not establish production exposure or deployment. The containment also disables legacy key creation, listing, revocation, usage and connection-management routes; verify service impact and an authorized operator revocation/rotation path before release. No existing keys are deemed safe or automatically revoked. Restore only through genuine identity and authorization, secret-safe storage and responses, bounded abuse controls, verified ownership, revocation and migration tests. Recover source from Git history if needed, but do not restore the insecure routes as a production rollback.
 
-- **SPHINCS+**: A stateless hash-based signature scheme
-  - Provides the strongest quantum resistance
-  - Based on well-understood hash function security
-  - Used for long-term security requirements
+## Explicit legacy AI and monitoring containment
 
-### Hybrid Approaches
+The existing `/api/quantum/ai` and `/api/quantum/monitoring` mounts remain unavailable by design, not as an accidental consequence of a pathless catch-all. Their action, guidance and event-intake handlers are not independently authorized; the action handler can fall back to a request-supplied user identifier. Other retired security operations refuse all methods; GET /api/quantum/info reports unavailable without asserting cryptographic capability. Do not restore the sibling handlers, reorder the mounts or infer authorization from validation of input shape. Owner service-impact acceptance and independent authorization, identity binding, abuse prevention and runtime testing are required before release or later reactivation.
 
-- **RSA + Kyber**: Combines classical RSA with post-quantum Kyber
-  - Provides security against both classical and quantum attacks
-  - Useful during the transition period to post-quantum cryptography
+## Legacy standalone request validator and gateway
 
-- **ECDSA + Dilithium**: Combines classical ECDSA with post-quantum Dilithium
-  - Provides security against both classical and quantum attacks
-  - Used for digital signatures during the transition period
-
-## Security Levels
-
-The application supports three security levels:
-
-1. **Standard**: Uses SHA-512 hashing (still quantum-resistant for hashing purposes)
-2. **Enhanced**: Uses hybrid approaches combining classical and post-quantum algorithms
-3. **Quantum**: Uses pure post-quantum algorithms for maximum security
-
-## Quantum-Secure Features
-
-### Quantum-Secure Payments
-
-The application implements quantum-secure payment processing:
-
-- **Quantum Signatures**: All payments are signed using post-quantum signature algorithms
-- **Temporal Entanglement**: Creates a cryptographic binding between payments and time
-- **Quantum Receipts**: Provides quantum-resistant payment receipts
-
-API endpoints:
-- `POST /api/payments/quantum-secure/stripe`: Process a quantum-secured Stripe payment
-- `POST /api/payments/quantum-secure/open-source`: Process a quantum-secured open source payment
-- `GET /api/payments/quantum-secure/verify/:paymentId`: Verify a quantum-secured payment
-
-### Quantum-Secure Authentication
-
-The application implements quantum-secure authentication:
-
-- **Quantum Tokens**: Authentication tokens signed with post-quantum algorithms
-- **Quantum Password Hashing**: Passwords are hashed using quantum-resistant algorithms
-- **Hybrid Authentication**: Supports both classical and quantum authentication methods
-
-API endpoints:
-- `POST /api/quantum/auth/token`: Generate a quantum-secure authentication token
-- `POST /api/quantum/auth/verify`: Verify a quantum-secure authentication token
-- `GET /api/quantum/protected`: Example protected route requiring quantum authentication
-
-### Quantum-Secure Cryptographic Operations
-
-The application provides API endpoints for quantum-secure cryptographic operations:
-
-- `POST /api/quantum/keys`: Generate quantum-resistant key pairs
-- `POST /api/quantum/encrypt`: Encrypt data using quantum-resistant encryption
-- `POST /api/quantum/decrypt`: Decrypt data using quantum-resistant encryption
-- `POST /api/quantum/sign`: Sign data using quantum-resistant signatures
-- `POST /api/quantum/verify`: Verify quantum-resistant signatures
-- `POST /api/quantum/password/hash`: Hash passwords using quantum-resistant algorithms
-- `POST /api/quantum/password/verify`: Verify passwords against quantum-resistant hashes
-- `GET /api/quantum/info`: Get information about available quantum security algorithms
-
-## Implementation Details
-
-### Cryptographic Module
-
-The quantum security features are implemented in the `server/crypto/quantum` module:
-
-- `index.ts`: Main module providing high-level cryptographic functions
-- `kyber.ts`: Implementation of the Kyber key encapsulation mechanism
-- `dilithium.ts`: Implementation of the Dilithium signature scheme
-- `sphincs.ts`: Implementation of the SPHINCS+ signature scheme
-- `hybrid.ts`: Implementation of hybrid cryptographic approaches
-
-### Authentication Middleware
-
-Quantum-secure authentication is implemented in the `server/middleware/quantum-auth.ts` module:
-
-- `quantumAuthMiddleware`: Middleware for quantum-secure authentication
-- `hybridAuthMiddleware`: Middleware supporting both classical and quantum authentication
-- `createQuantumAuthToken`: Function to create quantum-secure authentication tokens
-- `verifyQuantumAuthToken`: Function to verify quantum-secure authentication tokens
-
-### Payment Service
-
-Quantum-secure payments are implemented in the `server/services/quantumSecurePayment.ts` module:
-
-- `secureStripePayment`: Function to secure Stripe payments with quantum cryptography
-- `secureOpenSourcePayment`: Function to secure open source payments with quantum cryptography
-- `verifyPaymentSecurity`: Function to verify the quantum security of a payment
-- `generateQuantumSignature`: Function to generate quantum-resistant signatures
-- `createTemporalEntanglement`: Function to create temporal entanglements for payments
-
-## Usage Examples
-
-### Generating a Quantum-Resistant Key Pair
-
-```javascript
-const keyPair = await quantumSecurity.generateQuantumKeyPair(
-  PostQuantumAlgorithm.KYBER
-);
-
-console.log('Public Key:', keyPair.publicKey.toString('base64'));
-console.log('Private Key:', keyPair.privateKey.toString('base64'));
-```
-
-### Encrypting Data with Quantum-Resistant Encryption
-
-```javascript
-const encryptedData = await quantumSecurity.encryptQuantum(
-  Buffer.from('Secret message'),
-  publicKey,
-  PostQuantumAlgorithm.KYBER
-);
-
-console.log('Encrypted Data:', encryptedData.toString('base64'));
-```
-
-### Signing Data with Quantum-Resistant Signatures
-
-```javascript
-const signature = await quantumSecurity.generateQuantumSignature(
-  Buffer.from('Message to sign'),
-  privateKey,
-  PostQuantumAlgorithm.DILITHIUM
-);
-
-console.log('Signature:', signature.toString('base64'));
-```
-
-### Creating a Quantum-Secure Authentication Token
-
-```javascript
-const token = await quantumAuth.createQuantumAuthToken(userId);
-console.log('Authentication Token:', token);
-```
-
-### Processing a Quantum-Secure Payment
-
-```javascript
-const securedPayment = await quantumSecurePaymentService.secureStripePayment(
-  stripePaymentIntentId,
-  QuantumSecurityLevel.QUANTUM,
-  paymentData
-);
-
-console.log('Quantum Signature:', securedPayment.quantumSignature);
-console.log('Temporal Entanglement ID:', securedPayment.temporalEntanglementId);
-```
-
-## Security Considerations
-
-1. **Key Management**: Quantum-resistant private keys must be securely stored and managed
-2. **Algorithm Selection**: Choose the appropriate algorithm based on security requirements
-3. **Hybrid Approaches**: Consider using hybrid approaches during the transition period
-4. **Performance Impact**: Post-quantum algorithms may have performance implications
-5. **Standardization Status**: Monitor NIST standardization progress and update algorithms accordingly
-
-## Future Enhancements
-
-1. **Hardware Integration**: Integration with hardware security modules (HSMs) for key storage
-2. **Quantum Random Number Generation**: Integration with quantum random number generators
-3. **Quantum Key Distribution**: Integration with quantum key distribution networks
-4. **Algorithm Updates**: Regular updates to implement the latest post-quantum algorithms
-5. **Performance Optimization**: Optimization of post-quantum algorithms for better performance
-
-## References
-
-- [NIST Post-Quantum Cryptography Standardization](https://csrc.nist.gov/projects/post-quantum-cryptography)
-- [Kyber Algorithm Specification](https://pq-crystals.org/kyber/)
-- [Dilithium Algorithm Specification](https://pq-crystals.org/dilithium/)
-- [SPHINCS+ Algorithm Specification](https://sphincs.org/)
-- [Quantum Computing and Blockchain: Impact and Mitigation](https://www.researchgate.net/publication/330775855_Quantum_Computing_and_Blockchain_Impact_and_Mitigation)
+The legacy request validator refuses authentication at every security level. Its earlier scoring of caller-supplied fields was not cryptographic verification. The standalone `api-gateway/src/index.ts` entrypoint binds only to loopback and returns HTTP 503 with no-store, without forwarding requests, reading request credentials or claiming gateway validation. This is intentional service containment, not a replacement gateway. The separate blockchain service registry, consensus/crypto, certification and threat-analysis paths remain outside this narrow correction and require independent audit before any trust claim. No production exposure or incident containment is established. Re-enable only after genuine authentication, reviewed origin and proxy policy, locked component build and runtime negative acceptance, service-impact review and release authorization.

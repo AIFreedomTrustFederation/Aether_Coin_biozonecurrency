@@ -43,6 +43,79 @@
           "run": "test -z \"$(git status --porcelain)\""
         }
       ]
+    },
+    "gateway-component": {
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 15,
+      "steps": [
+        {
+          "name": "Clone triggering commit",
+          "env": {
+            "TARGET_SHA": "${{ github.sha }}"
+          },
+          "run": "set -Eeuo pipefail\ngit init\ngit remote add origin \"https://github.com/${GITHUB_REPOSITORY}.git\"\ngit fetch --depth=1 origin \"$TARGET_SHA\"\ngit checkout --detach FETCH_HEAD\n"
+        },
+        {
+          "name": "Use Node.js 22",
+          "uses": "actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+          "with": {
+            "node-version": 22
+          }
+        },
+        {
+          "name": "Install locked dependencies without scripts",
+          "run": "npm ci --ignore-scripts\nnpm ci --prefix api-gateway --ignore-scripts\n"
+        },
+        {
+          "name": "Compile gateway component",
+          "run": "npm --prefix api-gateway run build"
+        },
+        {
+          "name": "Exercise compiled standalone refusal with isolated lock",
+          "run": "AIFT_GATEWAY_COMPILED=1 node --test tests/legacy-gateway-runtime.test.mjs"
+        },
+        {
+          "name": "Audit gateway dependency tree",
+          "if": "always()",
+          "run": "npm audit --prefix api-gateway --audit-level=high"
+        }
+      ]
+    },
+    "standalone-refusal": {
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 10,
+      "steps": [
+        {
+          "name": "Clone triggering commit",
+          "env": {
+            "TARGET_SHA": "${{ github.sha }}"
+          },
+          "run": "set -Eeuo pipefail\ngit init\ngit remote add origin \"https://github.com/${GITHUB_REPOSITORY}.git\"\ngit fetch --depth=1 origin \"$TARGET_SHA\"\ngit checkout --detach FETCH_HEAD\n"
+        },
+        {
+          "name": "Use Node.js 22",
+          "uses": "actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+          "with": {
+            "node-version": 22
+          }
+        },
+        {
+          "name": "Install root locked dependencies without scripts",
+          "run": "npm ci --ignore-scripts"
+        },
+        {
+          "name": "Exercise standalone refusal with root dependency tree",
+          "run": "node --experimental-strip-types --test tests/legacy-gateway-runtime.test.mjs"
+        },
+        {
+          "name": "Exercise actual legacy route contracts",
+          "run": "node --import tsx --test tests/legacy-route-contract.test.mjs"
+        },
+        {
+          "name": "Verify clean checkout",
+          "run": "test -z \"$(git status --porcelain)\""
+        }
+      ]
     }
   }
 }
