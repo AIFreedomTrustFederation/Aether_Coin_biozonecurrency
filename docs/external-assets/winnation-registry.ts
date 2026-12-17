@@ -1,6 +1,7 @@
 /**
- * Federation Universal Asset Registry - candidate interface
- * Fail-closed. Monetary issuance disabled by default for external assets.
+ * Federation Universal Asset Registry — V7 candidate
+ * Registration is separate from monetary eligibility.
+ * Monetary issuance remains disabled. Fail-closed on all critical gates.
  */
 
 export interface ExternalAsset {
@@ -32,7 +33,7 @@ export const WIN_NATION: ExternalAsset = {
   name: "WinNation",
   decimals: 18,
   totalSupplyRaw: "9000000000000000000000000000000",
-  provenance: "PinkSale AntiBotStandardToken (confirmed)",
+  provenance: "PinkSale AntiBotStandardToken (origin confirmed; control unresolved)",
   currentOwner: "0x99834733c91aae2f5bb0725105c9e843cb297a27",
   antiBotEnabled: true,
   pinkAntiBot: "0x56a79881b65B03F27b088B753B6c128485642FC3",
@@ -40,17 +41,37 @@ export const WIN_NATION: ExternalAsset = {
   monetaryIssuanceEnabled: false,
   verificationBlock: 99168018,
   verificationHash: "0x78d12e7b6be8dca9d3e3b990d768b6d470918ade27b51165b5de7751e76c2d44",
-  notes: "Anti-bot enabled. Ownership unresolved. No funded liquidity. Fail closed."
+  notes: "Anti-bot enabled. Administrative control unresolved. Original liquidity depleted. Fail closed. No monetary eligibility."
 };
 
 export function assertFailClosed(asset: ExternalAsset): void {
-  if (asset.monetaryIssuanceEnabled) {
-    throw new Error("Monetary issuance must remain disabled until all gates pass");
+  if (asset.monetaryIssuanceEnabled !== false) {
+    throw new Error("Monetary issuance must remain disabled");
+  }
+  if (asset.chainId !== 137) {
+    throw new Error("Incorrect chain identity");
+  }
+  if (asset.decimals !== 18) {
+    throw new Error("Incorrect decimals");
+  }
+  if (!asset.currentOwner || asset.currentOwner.trim() === "" || !/^0x[a-fA-F0-9]{40}$/.test(asset.currentOwner)) {
+    throw new Error("Administrative authority unresolved or malformed");
+  }
+  if (asset.antiBotEnabled === true) {
+    throw new Error("Transfer restrictions (anti-bot) enabled; unrestricted operation not verified");
   }
   if (asset.liquidityStatus !== "active") {
     throw new Error("Liquidity not verified active");
   }
-  if (!asset.currentOwner) {
-    throw new Error("Administrative authority unresolved");
+  if (!asset.verificationHash || !/^0x[a-fA-F0-9]{64}$/.test(asset.verificationHash)) {
+    throw new Error("Malformed or missing verification hash");
   }
+  if (asset.verificationBlock <= 0) {
+    throw new Error("Invalid verification block");
+  }
+}
+
+export function isMonetaryEligible(_asset: ExternalAsset): boolean {
+  // Explicitly never true for external assets until separate commissioning.
+  return false;
 }
