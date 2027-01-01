@@ -195,7 +195,7 @@
     "@vitejs/plugin-react": "4.3.4",
     "autoprefixer": "10.4.21",
     "drizzle-kit": "^0.30.6",
-    "esbuild": "^0.25.2",
+    "esbuild": "^0.28.1",
     "postcss": "8.5.32",
     "tailwindcss": "3.4.17",
     "tsx": "^4.19.3",
