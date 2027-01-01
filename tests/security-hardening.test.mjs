@@ -145,3 +145,90 @@ test('secure-compare test runner does not build shell command strings', () => {
   assert.ok(!/execSync\(/.test(src));
   assert.ok(src.includes("execFileSync('npx', ['tsc', testFile, '--outDir', outDir]"));
 });
+
+test('legacy quantum auth and cryptography fail closed instead of manufacturing trust', async () => {
+  const { requireVerifiedPostQuantum } = await import('../server/crypto/quantum/unavailable.ts');
+  assert.throws(() => requireVerifiedPostQuantum(), error => error.code === 'PQC_UNAVAILABLE');
+  const { QuantumSecurityService } = await import('../server/services/quantum-security-service.ts');
+  const service = new QuantumSecurityService();
+  const value = 'test-only-high-entropy-fixture';
+  const digest = service.generateSecuritySignature(value);
+  assert.equal(service.verifySecuritySignature(value, digest), true);
+  assert.equal(service.verifySecuritySignature('different-value', digest), false);
+  assert.equal(service.verifySecuritySignature(value, '0'.repeat(96)), false);
+  assert.equal(service.verifySecuritySignature(value, 'not-a-digest'), false);
+  assert.throws(() => service.generateTemporalQuantumToken(1, 'test', 1000));
+  assert.equal(service.verifyTemporalQuantumToken('invalid', 'test'), null);
+  const middleware = read('server/middleware/quantum-auth.ts');
+  assert.doesNotMatch(middleware, /\bnext\s*\(|userId:\s*1/);
+  assert.match(middleware, /status\(503\)/);
+  for (const name of ['kyber', 'dilithium', 'sphincs', 'hybrid']) {
+    const module = read('server/crypto/quantum/' + name + '.ts');
+    assert.match(module, /isAvailable: false/);
+    assert.match(module, /requireVerifiedPostQuantum/);
+    assert.doesNotMatch(module, /randomBytes|createCipher|createHmac|return true/);
+  }
+  const routes = read('server/routes/quantum-security-routes.ts');
+  assert.match(routes, /available: false/);
+  assert.match(routes, /status\(503\)/);
+});
+
+test('disabled legacy payment and vault boundaries have no provider or filesystem side effects', async () => {
+  const { registerQuantumSecurePaymentRoutes } = await import('../server/routes/quantum-secure-payment.ts');
+  const registered = [];
+  const app = { post: (route, fn) => registered.push([route, fn]), get: (route, fn) => registered.push([route, fn]) };
+  registerQuantumSecurePaymentRoutes(app);
+  assert.equal(registered.length, 3);
+  for (const [, handler] of registered) {
+    let status; let body;
+    const res = { status: (value) => { status = value; return res; }, json: (value) => { body = value; } };
+    handler({}, res);
+    assert.equal(status, 503);
+    assert.equal(body.code, 'PQC_UNAVAILABLE');
+  }
+  const vault = await import('../server/services/quantum-vault.ts');
+  for (const op of [
+    () => vault.storeApiKey(1, 'test', 'fixture'),
+    () => vault.retrieveApiKey(1, 'fixture'),
+    () => vault.deleteApiKey(1, 'fixture'),
+    () => vault.listApiKeysForUser(1)
+  ]) await assert.rejects(op, error => error.code === 'VAULT_UNAVAILABLE');
+  assert.doesNotMatch(read('server/routes/quantum-secure-payment.ts'), /stripeService|openSourcePaymentService|userId:\s*1/);
+  assert.doesNotMatch(read('server/services/quantum-vault.ts'), /fs\/promises|randomBytes|writeFile|unlink/);
+});
+
+test('legacy LLM credential router refuses requests before session, storage or provider access', async () => {
+  const { legacyLlmCredentialsUnavailable } = await import('../server/routes/llm-credentials-unavailable.ts');
+  let status; let body; const headers = {};
+  const req = new Proxy({}, { get() { throw new Error('request data must not be read'); } });
+  const res = { set: (key, value) => { headers[key] = value; return res; },
+    status: (value) => { status = value; return res; },
+    json: (value) => { body = value; return res; } };
+  legacyLlmCredentialsUnavailable(req, res);
+  assert.equal(status, 503);
+  assert.equal(body.available, false);
+  assert.equal(body.code, 'LLM_CREDENTIALS_UNAVAILABLE');
+  assert.equal(headers['Cache-Control'], 'no-store');
+  const source = read('server/routes/llm-api-routes.ts');
+  assert.match(source, /llmApiRouter\.all\(\[/);
+  assert.match(source, /\], legacyLlmCredentialsUnavailable\)/);
+  assert.doesNotMatch(source + read('server/routes/llm-credentials-unavailable.ts'), /llmApiService|StorageWrapper|directAdminAuth|bcrypt|session\.|llmApiRouter\.(post|get|patch|delete)/);
+});
+
+test('legacy request validator refuses all authentication levels and untrusted fields', async () => {
+  const { validateRequest } = await import('../quantum-validator/src/validator.ts');
+  const unreadable = new Proxy({}, { get() { throw new Error('untrusted request data must not be read'); } });
+  for (const level of [1, 2, 3, 4, 5, 0, NaN]) {
+    for (const request of [{}, { signature: 'fixture', timestamp: Date.now() }, unreadable]) {
+      const result = validateRequest(request, level);
+      assert.equal(result.isValid, false);
+      assert.equal(result.securityScore, 0);
+      assert.equal(result.threatLevel, 'high');
+    }
+  }
+  const gateway = read('api-gateway/src/index.ts');
+  assert.match(gateway, /status\(503\)/);
+  assert.match(gateway, /GATEWAY_AUTH_UNAVAILABLE/);
+  assert.match(gateway, /listen\(port, '127\.0\.0\.1'/);
+  assert.doesNotMatch(gateway, /createProxyMiddleware|validateRequest\(|X-API-Gateway-Validated|BACKEND_URL|\bnext\s*\(/);
+});

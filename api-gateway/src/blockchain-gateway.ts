@@ -4,10 +4,9 @@
  */
 
 import express from 'express';
-import { createProxyMiddleware } from 'http-proxy-middleware';
+import { legacyCreateProxyMiddleware } from 'http-proxy-middleware';
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
-import { neon } from '@neondatabase/serverless';
 import postgres from 'postgres';
 import { DB_CONNECTION_STRING } from '../config';
 import {
@@ -453,7 +452,8 @@ export async function createBlockchainGateway() {
     }
     
     // Create proxy to the service
-    const proxy = createProxyMiddleware({
+    // v3 compatibility adapter preserves the v2 mounted-path/callback contract.
+    const proxy = legacyCreateProxyMiddleware<express.Request, express.Response>({
       target,
       changeOrigin: true,
       pathRewrite: (path) => path.replace(`/blockchain-gateway/${serviceName}`, ''),

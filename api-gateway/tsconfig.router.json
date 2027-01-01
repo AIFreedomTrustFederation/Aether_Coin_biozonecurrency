@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "esModuleInterop": true,
+    "sourceMap": true,
+    "strict": true,
+    "lib": [
+      "ES2020"
+    ],
+    "types": [
+      "node",
+      "express"
+    ],
+    "forceConsistentCasingInFileNames": true,
+    "rootDir": "..",
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": [
+    "src/blockchain-gateway.ts",
+    "index.ts",
+    "widgets/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.test.ts"
+  ]
+}
